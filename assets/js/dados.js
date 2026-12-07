@@ -227,10 +227,40 @@ function passaFiltro(r, f) {
     default: return true;
   }
 }
-export function registos(ds, tab = "main", { filtros = [], globais = true } = {}) {
+export function registos(ds, tab = "main", { filtros = [], globais = true, ignorarCruz = null } = {}) {
   const lista = ds === "*" ? DATASETS.filter(d => d !== "entidades").flatMap(d => S.dados[d]?.tabelas.main || [])
     : (S.dados[ds]?.tabelas[tab] || []);
-  return lista.filter(r => (!globais || passaGlobais(r)) && (filtros || []).every(f => passaFiltro(r, f)));
+  const cruz = globais ? (S.cruz || []).filter(f => f.origem !== ignorarCruz) : [];
+  return lista.filter(r => (!globais || passaGlobais(r)) && cruz.every(f => passaCruz(r, f)) && (filtros || []).every(f => passaFiltro(r, f)));
+}
+/* ---------- filtros cruzados (clicar num gráfico) ---------- */
+function tabelaDoCampo(ds, nome) {
+  const n = String(nome).toLowerCase();
+  for (const [t, def] of Object.entries(esquema(ds)?.tabelas || {})) if (def.campos.some(c => c.nome.toLowerCase() === n)) return t;
+  return "main";
+}
+function passaCruz(r, f) {
+  if (f.campo === "_dataset") return r.ds === f.valor;
+  if (f.campo.startsWith("_")) return chaves(r.raiz || r, f.campo, true).includes(f.valor);
+  if (r.ds !== f.ds) return true;                       // um campo de outra ficha não afecta esta
+  const tf = f._tab || (f._tab = tabelaDoCampo(f.ds, f.campo));
+  if (tf === r.tab) return chaves(r, f.campo, true).includes(f.valor);
+  if (tf === "main") return chaves(r.raiz || r, f.campo, true).includes(f.valor);
+  if (!f._raizes) {                                     // campo de uma repetição: raízes com alguma linha que corresponde
+    f._raizes = new Set((S.dados[f.ds]?.tabelas[tf] || []).filter(x => chaves(x, f.campo, true).includes(f.valor)).map(x => x.raiz || x));
+  }
+  return f._raizes.has(r.raiz || r);
+}
+export function alternarCruz(b, cat) {
+  const i = S.cruz.findIndex(f => f.origem === b.id);
+  const igual = i >= 0 && S.cruz[i].valor === cat.k;
+  if (i >= 0) S.cruz.splice(i, 1);
+  if (!igual) S.cruz.push({ ds: b.dataset || "*", campo: b.dimensao || "_dataset", valor: cat.k, rotulo: cat.rotulo, rotuloCampo: rotuloCampo(b.dataset && b.dataset !== "*" ? b.dataset : "restauracao", b.dimensao || "_dataset"), origem: b.id, titulo: b.titulo || "" });
+  document.dispatchEvent(new CustomEvent("filtros"));
+}
+export function limparCruz(origem) {
+  S.cruz = origem ? S.cruz.filter(f => f.origem !== origem) : [];
+  document.dispatchEvent(new CustomEvent("filtros"));
 }
 function chaves(r, nome, vazios) {
   let x = valor(r, nome);
@@ -247,7 +277,7 @@ const num = x => { const n = Number(x); return x === null || x === undefined || 
  *  spec: {dataset, tabela, dimensao, serie, metrica, campoMetrica, filtros, topN, ordenar, vazios} */
 export function agregar(spec) {
   const ds = spec.dataset || "*", tab = spec.tabela || "main";
-  const rs = registos(ds, tab, { filtros: spec.filtros });
+  const rs = registos(ds, tab, { filtros: spec.filtros, ignorarCruz: spec.interactivo === false ? null : spec.id });
   const dim = spec.dimensao || "_dataset", ser = spec.serie || "";
   const met = spec.metrica || "contagem", cm = spec.campoMetrica;
   const acc = new Map(); // cat -> serie -> {s, n}

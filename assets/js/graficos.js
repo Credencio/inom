@@ -2,6 +2,7 @@
 import { S, corDs, nomeDs, DATASETS } from "./estado.js";
 import { h, icone, fmtNum, fmtData, download, toCSV, toast, norm, contar, esc } from "./util.js";
 import { t } from "./i18n.js";
+import { alternarCruz, limparCruz } from "./dados.js";
 import { agregar, indicador, registos, linhaLegivel, rotuloCampo, rotuloValor, tabelasDe, rotuloTabela, camposDe } from "./dados.js";
 
 export const PALETAS = {
@@ -24,6 +25,8 @@ function cores(b) {
 
 export function opcaoEChart(b, ag, { animar = true } = {}) {
   const tipo = b.tipoGrafico || "barras";
+  const selK = animar ? (S.cruz || []).find(f => f.origem === b.id)?.valor : undefined;   // categoria escolhida ao clicar
+  const apagado = k => selK !== undefined && k !== selK;
   const pal = cores(b) || PALETAS.natureza;
   const catRot = ag.cats.map(c => c.rotulo);
   const suf = b.percentagem ? "%" : (b.sufixo || "");
@@ -37,12 +40,12 @@ export function opcaoEChart(b, ag, { animar = true } = {}) {
     return { ...base, legend: { type: "scroll", bottom: 0 },
       series: [{ type: "pie", radius: tipo === "anel" ? ["45%", "72%"] : ["0%", "72%"], center: ["50%", "45%"], itemStyle: { borderColor: "#fff", borderWidth: 2, borderRadius: tipo === "anel" ? 6 : 2 },
         label: { formatter: p => `${p.name}\n${fmt(p.value)} (${p.percent}%)`, fontSize: 12 },
-        data: ag.cats.map((c, i) => ({ name: c.rotulo, value: s.valores[i], itemStyle: b.dimensao === "_dataset" ? { color: corDs(c.k) } : undefined })) }] };
+        data: ag.cats.map((c, i) => ({ name: c.rotulo, value: s.valores[i], selected: selK === c.k, itemStyle: { ...(b.dimensao === "_dataset" ? { color: corDs(c.k) } : {}), opacity: apagado(c.k) ? 0.3 : 1 } })) }] };
   }
   if (tipo === "treemap") {
     const s = ag.series[0] || { valores: [] };
     return { ...base, series: [{ type: "treemap", roam: false, nodeClick: false, breadcrumb: { show: false }, label: { formatter: p => `${p.name}\n${fmt(p.value)}` },
-      data: ag.cats.map((c, i) => ({ name: c.rotulo, value: s.valores[i] })) }] };
+      data: ag.cats.map((c, i) => ({ name: c.rotulo, value: s.valores[i], itemStyle: { opacity: apagado(c.k) ? 0.3 : 1 } })) }] };
   }
   const horiz = tipo === "barrasH";
   const eixoCat = { type: "category", data: catRot, axisLabel: { interval: horiz ? 0 : "auto", width: horiz ? 180 : 110, overflow: "truncate", rotate: !horiz && catRot.length > 8 ? 30 : 0 }, axisTick: { show: false } };
@@ -54,7 +57,7 @@ export function opcaoEChart(b, ag, { animar = true } = {}) {
       areaStyle: tipo === "area" ? { opacity: 0.25 } : undefined, symbolSize: 7, barMaxWidth: 46,
       itemStyle: { borderRadius: horiz ? [0, 6, 6, 0] : empilha ? 0 : [6, 6, 0, 0] },
       label: { show: !empilha && ag.series.length === 1 && ag.cats.length <= 14 && !["linhas", "area"].includes(tipo), position: horiz ? "right" : "top", formatter: p => fmtNum(p.value) + suf, fontSize: 11 },
-      data: s.valores.map((v, i) => b.dimensao === "_dataset" && ag.series.length === 1 ? { value: v, itemStyle: { color: corDs(ag.cats[i].k) } } : v)
+      data: s.valores.map((v, i) => ({ value: v, itemStyle: { ...(b.dimensao === "_dataset" && ag.series.length === 1 ? { color: corDs(ag.cats[i].k) } : {}), opacity: apagado(ag.cats[i].k) ? 0.3 : 1 } }))
     })) };
 }
 
@@ -84,7 +87,8 @@ export function renderGrafico(b) {
       const { cab, linhas } = tabelaAgregada(b, ag);
       corpo.append(h("div", { class: "tabela-scroll" }, h("table", { class: "tabela" },
         h("thead", {}, h("tr", {}, cab.map((c, i) => h("th", { class: i ? "num" : "" }, c)))),
-        h("tbody", {}, linhas.map(l => h("tr", {}, l.map((v, i) => h("td", { class: i ? "num" : "" }, i ? fmtNum(v) + (b.percentagem ? "%" : "") : v))))))));
+        h("tbody", {}, linhas.map((l, j) => h("tr", { class: (clicavel(ag.cats[j]) ? "clicavel" : "") + (selK() === ag.cats[j].k ? " escolhido" : ""), title: clicavel(ag.cats[j]) ? t("Clique para filtrar o dashboard") : null, onclick: () => clicavel(ag.cats[j]) && alternarCruz(b, ag.cats[j]) },
+          l.map((v, i) => h("td", { class: i ? "num" : "" }, i ? fmtNum(v) + (b.percentagem ? "%" : "") : v))))))));
       corpo.style.height = "auto"; corpo.style.maxHeight = (b.altura || 360) + 60 + "px";
     } else {
       corpo.style.height = (b.altura || 360) + "px"; corpo.style.maxHeight = "";
@@ -92,9 +96,16 @@ export function renderGrafico(b) {
       requestAnimationFrame(() => {
         chart = window.echarts.init(alvo, null, { renderer: "canvas" });
         chart.setOption(opcaoEChart(b, ag)); instancias.add(chart);
+        if (b.interactivo !== false) chart.on("click", p => {
+          const cat = ag.cats[p.dataIndex] && (p.name === undefined || ag.cats[p.dataIndex].rotulo === p.name) ? ag.cats[p.dataIndex] : ag.cats.find(c => c.rotulo === p.name);
+          if (clicavel(cat)) alternarCruz(b, cat);
+        });
       });
     }
     nota.textContent = `${fmtNum(ag.n)} ${t("registos")}${b.percentagem ? " · " + t("valores em %") : ""}`;
+    const sel = (S.cruz || []).find(f => f.origem === b.id);
+    dica.replaceChildren(sel ? h("button", { class: "cruz-chip", onclick: () => limparCruz(b.id) }, icone("filtro", 13), ` ${sel.rotulo} `, icone("x", 13))
+      : b.interactivo !== false ? h("span", {}, icone("filtro", 13), " " + t("Clique para filtrar o dashboard")) : "");
   };
   const btTroca = h("button", { class: "btn-icone", title: t(modo === "grafico" ? "Mostrar como tabela" : "Mostrar como gráfico"), "aria-label": t("Alternar gráfico e tabela"), onclick: () => {
     modo = modo === "grafico" ? "tabela" : "grafico";
@@ -104,9 +115,12 @@ export function renderGrafico(b) {
   const btJpg = h("button", { class: "btn-icone", title: t("Exportar imagem JPG"), "aria-label": t("Exportar imagem JPG"), onclick: () => exportarJPG(b, chart, modo) }, icone("imagem", 18));
   const btXls = h("button", { class: "btn-icone", title: t("Descarregar os dados do gráfico (Excel)"), "aria-label": "Excel", onclick: () => exportarDadosGrafico(b) }, icone("excel", 18));
   const nota = h("span", { class: "grafico-nota" });
+  const dica = h("span", { class: "grafico-dica" });
+  const selK = () => (S.cruz || []).find(f => f.origem === b.id)?.valor;
+  const clicavel = c => b.interactivo !== false && c && c.k !== "__outros__";
   caixa.append(h("div", { class: "grafico-cab" },
     h("div", {}, b.titulo ? h("h3", {}, b.titulo) : null, b.descricao ? h("p", { class: "suave" }, b.descricao) : null),
-    h("div", { class: "grafico-acoes" }, btTroca, btJpg, btXls)), corpo, h("div", { class: "grafico-pe" }, nota));
+    h("div", { class: "grafico-acoes" }, btTroca, btJpg, btXls)), corpo, h("div", { class: "grafico-pe" }, dica, nota));
   caixa._actualizar = desenhar;
   desenhar();
   return caixa;

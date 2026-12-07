@@ -44,7 +44,7 @@ const EN = {
   "Anterior": "Previous", "Seguinte": "Next", "Sem resposta": "No answer", "Outros": "Others", "Total": "Total", "Registo principal": "Main record",
   "O mapa não carregou (sem ligação à biblioteca Leaflet).": "The map did not load (Leaflet library unavailable).", "Satélite": "Satellite", "Ruas": "Streets", "Cinzento claro": "Light grey", "Topográfico": "Topographic",
   "Província (portal)": "Province (portal)", "Ano (portal)": "Year (portal)", "Tipo de geometria": "Geometry type", "Longitude": "Longitude", "Latitude": "Latitude",
-  "Linha de base": "Baseline",
+  "Linha de base": "Baseline", "Clique para filtrar o dashboard": "Click to filter the dashboard", "Retirar este filtro": "Remove this filter",
   // blocos
   "Este bloco não pôde ser desenhado: ": "This block could not be drawn: ", "Tipo de bloco desconhecido: ": "Unknown block type: ", "Saber mais": "Learn more",
   "Abrir numa nova janela": "Open in a new window", "Página incorporada": "Embedded page",

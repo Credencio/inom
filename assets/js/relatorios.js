@@ -11,6 +11,7 @@ const NOMES_F = { provincia: "Província", distrito: "Distrito", ano: "Ano", ent
 function textoFiltros() {
   const p = [];
   for (const [k, v] of Object.entries(S.filtros)) if (v.length) { const vals = valoresFiltro(k); p.push(`${t(NOMES_F[k])}: ${v.map(x => vals.find(y => y.k === x)?.rotulo || x).join(", ")}`); }
+  for (const f of S.cruz || []) p.push(`${f.rotuloCampo}: ${f.rotulo}`);
   return p.length ? p.join(" · ") : t("Sem filtros (todos os registos)");
 }
 // Todos os gráficos e indicadores configurados no portal, por página e separador

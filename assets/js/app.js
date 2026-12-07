@@ -129,6 +129,7 @@ async function iniciar() {
     const [, pid] = location.hash.replace(/^#/, "").split("/");
     const mudouPagina = pid !== ultimo; ultimo = pid;
     if (document.getElementById(decodeURIComponent(location.hash.slice(1)))) return;
+    S.cruz = [];   // os filtros feitos ao clicar num gráfico valem só para a página aberta
     desenharPagina();
     if (mudouPagina) window.scrollTo({ top: 0 });
     else document.querySelector(".abas-barra")?.scrollIntoView({ block: "start", behavior: "smooth" });

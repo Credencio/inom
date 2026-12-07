@@ -189,7 +189,7 @@ a.cartao:hover{transform:translateY(-4px);box-shadow:var(--sombra-forte)}
 .grafico-caixa:hover .grafico-acoes{opacity:1}
 .grafico-corpo{position:relative;overflow:auto}
 .grafico-alvo{width:100%;height:100%}
-.grafico-pe{display:flex;justify-content:flex-end;font-size:.76rem;color:var(--suave);margin-top:4px}
+.grafico-pe{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:.76rem;color:var(--suave);margin-top:4px}
 .tabela-scroll{overflow:auto;max-width:100%}
 .tabela{width:100%;border-collapse:collapse;font-size:.88rem}
 .tabela th{position:sticky;top:0;background:color-mix(in srgb,var(--primaria) 6%,#fff);text-align:left;font-weight:600;padding:.6em .8em;border-bottom:1px solid var(--linha);white-space:nowrap}
@@ -460,3 +460,13 @@ main.sem-cab .grelha{padding-top:calc(var(--nav-h) + 48px)}
 .ct-credito{position:absolute;right:18px;bottom:12px;font-size:.72rem;color:rgba(255,255,255,.8)}
 .ct-pessoas{margin-top:22px}.ct-mapa-caixa{margin-top:22px}.ct-mapa-caixa .contacto-mapa{height:320px}
 @media (max-width:960px){.ct{grid-template-columns:1fr;padding:36px 24px 44px;border-radius:26px;gap:30px}.ct-duas{grid-template-columns:1fr}}
+
+/* ===== Filtros cruzados (clicar num gráfico) ===== */
+.grafico-dica{display:inline-flex;align-items:center;gap:.3em;opacity:.75}
+.grafico-dica .ic{vertical-align:-2px}
+.cruz-chip{display:inline-flex;align-items:center;gap:.35em;border:0;border-radius:999px;padding:.3em .75em;background:var(--destaque);color:#fff;font:600 .76rem var(--f-texto);cursor:pointer;transition:filter .15s}
+.cruz-chip:hover{filter:brightness(.92)}
+.cruz-chip.grande{flex-direction:row;padding:.45em .9em;font-size:.86rem}
+.cruz-chip.grande small{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
+.tabela tr.clicavel{cursor:pointer}
+.tabela tr.escolhido td{background:color-mix(in srgb,var(--destaque) 16%,#fff);font-weight:600}

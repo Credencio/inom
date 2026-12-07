@@ -83,6 +83,7 @@ export const BLOCOS = {
       { k: "topN", rotulo: "Mostrar no máximo (categorias)", tipo: "numero", min: 0 }, { k: "ordenar", rotulo: "Ordenar", tipo: "select", opcoes: { valor: "Pelo valor", rotulo: "Alfabética", opcoes: "Pela ordem da ficha" } },
       { k: "percentagem", rotulo: "Mostrar em percentagem", tipo: "bool" }, { k: "vazios", rotulo: "Incluir «sem resposta»", tipo: "bool" },
       { k: "modoInicial", rotulo: "Abrir como", tipo: "select", opcoes: { grafico: "Gráfico", tabela: "Tabela" } },
+      { k: "interactivo", rotulo: "Clicar numa barra/fatia filtra o resto do dashboard", tipo: "bool" },
       { k: "paleta", rotulo: "Cores", tipo: "select", opcoes: Object.fromEntries(Object.keys(PALETAS).map(p => [p, p[0].toUpperCase() + p.slice(1)])) },
       { k: "altura", rotulo: "Altura (px)", tipo: "numero", min: 200, max: 900 }],
     novo: () => ({ titulo: "Novo gráfico", dataset: "*", tipoGrafico: "barras", dimensao: "_dataset", metrica: "contagem", altura: 340, largura: "metade" }) },
@@ -250,15 +251,18 @@ function barraFiltros(b) {
         const resumo = sel.length ? (sel.length === 1 ? (vals.find(v => v.k === sel[0])?.rotulo || sel[0]) : `${sel.length} ${t("escolhidos")}`) : t("Todos");
         const menu = h("div", { class: "filtro-menu" }, vals.length ? vals.map(v => h("label", {}, h("input", { type: "checkbox", checked: sel.includes(v.k), onchange: e => {
           const s = new Set(S.filtros[tp]); e.target.checked ? s.add(v.k) : s.delete(v.k); S.filtros[tp] = [...s];
-          document.dispatchEvent(new CustomEvent("filtros")); desenhar();
+          document.dispatchEvent(new CustomEvent("filtros"));
         } }), v.rotulo)) : h("p", { class: "suave" }, t("Sem valores")));
         barra.append(h("details", { class: "filtro" + (sel.length ? " activo" : "") }, h("summary", {}, h("small", {}, t(NOMES_FILTRO[tp])), h("span", {}, resumo)), menu));
       }
-      const algum = Object.values(S.filtros).some(v => v.length);
-      if (algum) barra.append(h("button", { class: "btn claro pequeno", onclick: () => { for (const k in S.filtros) S.filtros[k] = []; document.dispatchEvent(new CustomEvent("filtros")); desenhar(); } }, icone("x", 14), " " + t("Limpar")));
+      for (const f of S.cruz || []) barra.append(h("button", { class: "cruz-chip grande", title: t("Retirar este filtro"), onclick: () => { S.cruz = S.cruz.filter(x => x !== f); document.dispatchEvent(new CustomEvent("filtros")); } },
+        h("small", {}, f.rotuloCampo), h("span", {}, f.rotulo), icone("x", 13)));
+      const algum = Object.values(S.filtros).some(v => v.length) || (S.cruz || []).length;
+      if (algum) barra.append(h("button", { class: "btn claro pequeno", onclick: () => { for (const k in S.filtros) S.filtros[k] = []; S.cruz = []; document.dispatchEvent(new CustomEvent("filtros")); } }, icone("x", 14), " " + t("Limpar")));
       if (algumDemo()) barra.append(h("span", { class: "pilula aviso", title: t("Ainda não há Feature Services ligados na Gestão") }, t("Dados de demonstração")));
     };
     desenhar();
+    barra._actualizar = () => { const aberto = barra.querySelector("details[open] summary small")?.textContent; desenhar(); if (aberto) [...barra.querySelectorAll("details")].find(d => d.querySelector("summary small")?.textContent === aberto)?.setAttribute("open", ""); };
     barra.addEventListener("click", e => { const d = e.target.closest("details"); barra.querySelectorAll("details[open]").forEach(x => { if (x !== d) x.open = false; }); });
   });
   return barra;

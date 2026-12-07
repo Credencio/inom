@@ -15,6 +15,7 @@ export const S = {
   schema: null,       // data/schema.json
   dados: {},          // dados por ficha
   filtros: { provincia: [], ano: [], entidade: [], distrito: [] },
+  cruz: [],           // filtros criados ao clicar num gráfico {ds, campo, valor, rotulo, origem}
   rascunho: false,
   pendentes: {},      // ficheiros carregados na Gestão e ainda não publicados {caminho: {base64, url}}
   pronto: null        // promessa dos dados
