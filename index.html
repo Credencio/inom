@@ -3,32 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Portal de Monitoria de Mangal e Ervas Marinhas de Moçambique</title>
-<meta name="description" content="Portal de Monitoria de Mangal e Ervas Marinhas de Moçambique">
-<link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
+<title>Portal de Monitoria</title>
+<meta name="description" content="Sistema de reporte das fichas de campo de mangal e ervas marinhas.">
+<link rel="icon" href="assets/img/inom.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/css/style.css">
-<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+<link rel="stylesheet" href="assets/css/app.css">
+<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="assets/vendor/marked.min.js"></script>
+<script defer src="assets/vendor/purify.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<script defer src="assets/vendor/jszip.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
 <script>
-if (location.protocol === "file:") document.addEventListener("DOMContentLoaded", function () {
-  document.getElementById("app").innerHTML = '<div class="pagina estreita"><h2>O portal não abre directamente do ficheiro</h2>' +
-    '<p>Os navegadores bloqueiam a leitura da configuração quando se abre o <code>index.html</code> com duplo clique. Publique o portal no GitHub Pages ou abra-o através de um servidor local (ver README.md, secção “Abrir no computador”).</p>' +
-    '<p><em>The portal cannot be opened directly from the file. Publish it on GitHub Pages or use a local server (see README.md).</em></p></div>';
-});
+/* Aberto com duplo clique (file://): o navegador não deixa ler os .json, por isso carregam-se as cópias .js */
+if (location.protocol === "file:") document.write('<script src="config/portal.js"><\/script><script src="data/schema.js"><\/script>');
+/* Se o portal não arrancar, mostra o motivo em vez de ficar a rodar */
+window.addEventListener("error", function (e) { window.__portalErro = (e && e.message) || "erro"; });
+setTimeout(function () {
+  if (window.__portalArrancou) return;
+  var a = document.getElementById("app"); if (!a) return;
+  a.innerHTML = '<div class="erro-arranque"><h1>O portal não conseguiu abrir</h1>' +
+    (location.protocol === "file:" ? '<p>Está a abrir o ficheiro directamente do computador. Confirme que a pasta está completa (assets, config, data) e não dentro do ZIP.</p>' : '') +
+    (window.__portalErro ? '<p><small>Detalhe: ' + String(window.__portalErro).replace(/</g, "&lt;") + '</small></p>' : '') +
+    '<p>Experimente recarregar a página. No GitHub Pages, confirme que todos os ficheiros foram carregados.</p></div>';
+}, 12000);
 </script>
-<script type="module" src="assets/js/main.js"></script>
+<script defer src="assets/js/portal.js"></script>
 </head>
 <body>
-<header id="topo" class="topo"></header>
-<div id="aviso"></div>
-<main id="app"><div class="loading">A carregar…</div></main>
-<footer id="rodape" class="rodape"></footer>
-<noscript><p style="padding:2rem">Este portal precisa de JavaScript activo. / This portal requires JavaScript.</p></noscript>
+<div id="app"><div class="arranque"><span class="girar"></span><p>A abrir o portal…</p></div></div>
+<noscript><p style="padding:2rem">Este portal precisa de JavaScript.</p></noscript>
 </body>
 </html>

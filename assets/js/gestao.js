@@ -1,619 +1,541 @@
-// Gestão do portal: editor gráfico da configuração, com gravação no GitHub (token pessoal).
-import { S, DATASETS, lerArcGIS, rotuloCampo, completarConfig } from "./data.js";
-import { UI, VIRTUAIS_CAMPOS } from "./i18n.js";
-import { $, h, tr, clone, toast, b64utf8, fileToB64, slug, download, esc, imagem, IMAGENS_PADRAO, IMAGENS_SLOTS } from "./util.js";
-import { renderShell, repoPadrao, recarregarDados, modal } from "./main.js";
-export { guardar as publicarAlteracoes };
+// Gestão do portal: muda tudo sem programar. Rascunho guardado no navegador; publicar grava no GitHub.
+import { S, DATASETS, nomeDs, guardarRascunho, descartarRascunho, marcarPublicado, completar } from "./estado.js";
+import { h, icone, ICONES, toast, modal, confirmar, debounce, slug, uid, clone, download, lerFicheiro, hoje, norm, esc } from "./util.js";
+import { BLOCOS, IMAGENS, imgURL } from "./blocos.js";
+import { camposDe, tabelasDe, rotuloTabela, VIRTUAIS, opcoes, inspeccionar, campo as campoSchema, privados } from "./dados.js";
+import { desenharMoldura, desenharPagina, recarregarDados, aplicarTema } from "./app.js";
+import * as GH from "./github.js";
+import { blocosFicha } from "./auto.js";
+import { tr } from "./i18n.js";
 
-const t = k => UI[S.lang][k] || k;
-const L = (pt, en) => (S.lang === "en" ? en : pt);
-let W = null, sujo = false, seccao = "geral", paginaSel = 0;
+let painel, corpo, tituloEl, voltarBt, pilha = [];
+const abertos = new WeakSet();
+const FONTES = ["Fraunces", "Playfair Display", "Merriweather", "Lora", "DM Serif Display", "Space Grotesk", "Inter", "DM Sans", "Nunito Sans", "Public Sans", "Rubik", "Source Sans 3", "IBM Plex Sans", "Montserrat", "Poppins", "Work Sans"];
 
-/* ---------------- GitHub ---------------- */
-async function gh(caminho, opts = {}) {
-  const a = S.auth;
-  const base = `https://api.github.com/repos/${encodeURIComponent(a.owner)}/${encodeURIComponent(a.repo)}`;
-  let r;
-  try {
-    r = await fetch(caminho ? `${base}/${caminho}` : base, { ...opts, headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${a.token}`, ...(opts.headers || {}) } });
-  } catch (e) { throw new Error(L("Não foi possível contactar o GitHub. Verifique a ligação à internet e se algum bloqueador de anúncios ou firewall impede o acesso a api.github.com.", "Could not reach GitHub. Check the internet connection and whether an ad blocker or firewall blocks api.github.com.")); }
-  if (r.status === 401) throw new Error(L("Token inválido ou expirado.", "Invalid or expired token."));
-  if (!r.ok && r.status !== 404) { let m = "HTTP " + r.status; try { m = (await r.json()).message || m; } catch { /* */ } throw new Error(m); }
-  return r.status === 404 ? null : r.json();
+/* ---------- painel ---------- */
+export function abrirGestao(seccao) {
+  if (!painel) criarPainel();
+  painel.classList.add("aberto"); document.body.classList.add("com-gestao");
+  pilha = [{ t: "Gestão do portal", f: vMenu }];
+  if (seccao === "publicar") pilha.push({ t: "Publicar", f: vPublicar });
+  mostrar();
 }
+function fechar() { painel.classList.remove("aberto"); document.body.classList.remove("com-gestao"); }
+function criarPainel() {
+  tituloEl = h("h2", {}, "");
+  voltarBt = h("button", { class: "btn-icone", "aria-label": "Voltar", onclick: () => { pilha.pop(); mostrar(); } }, icone("esquerda", 20));
+  corpo = h("div", { class: "g-corpo" });
+  const estado = h("span", { class: "g-estado" });
+  painel = h("aside", { class: "gestao", "aria-label": "Gestão do portal" },
+    h("div", { class: "g-cab" }, voltarBt, tituloEl, h("button", { class: "btn-icone", "aria-label": "Fechar a gestão", onclick: fechar }, icone("x", 20))),
+    corpo,
+    h("div", { class: "g-pe" }, estado, h("button", { class: "btn contorno pequeno", onclick: () => ir("Cópia de segurança", vBackup) }, icone("guardar", 15), " Backup"), h("button", { class: "btn primario pequeno", onclick: () => ir("Publicar", vPublicar) }, icone("nuvem", 15), " Publicar")));
+  painel._estado = estado;
+  document.body.append(painel);
+  actualizarEstado();
+}
+function actualizarEstado() {
+  if (!painel) return;
+  const n = Object.keys(S.pendentes).length;
+  painel._estado.textContent = S.rascunho ? `Rascunho por publicar${n ? ` · ${n} ficheiro(s)` : ""}` : "Tudo publicado";
+  painel._estado.className = "g-estado " + (S.rascunho ? "aviso" : "ok");
+}
+function ir(t, f, ...args) { pilha.push({ t, f, args }); mostrar(); }
+function mostrar() {
+  const v = pilha.at(-1);
+  tituloEl.textContent = v.t; voltarBt.style.visibility = pilha.length > 1 ? "visible" : "hidden";
+  const y = corpo.scrollTop;
+  corpo.innerHTML = "";
+  v.f(corpo, ...(v.args || []));
+  corpo.scrollTop = v._mesma ? y : 0;
+}
+function refazer() { const v = pilha.at(-1); v._mesma = true; mostrar(); v._mesma = false; }
 
-async function gravarFicheiro(caminho, base64, mensagem) {
-  const a = S.auth;
-  const atual = await gh(`contents/${encodeURI(caminho)}?ref=${encodeURIComponent(a.branch)}`);
-  return gh(`contents/${encodeURI(caminho)}`, { method: "PUT", body: JSON.stringify({ message: mensagem, content: base64, branch: a.branch, ...(atual && atual.sha ? { sha: atual.sha } : {}) }) });
-}
-
-async function entrar(owner, repo, branch, token) {
-  S.auth = { owner, repo, branch, token };
-  try {
-    const info = await gh("");
-    if (!info) throw new Error(L("Repositório não encontrado. Confirme a conta e o nome do repositório (o token tem de ter acesso a ele).", "Repository not found. Check the account and repository name (the token must have access to it)."));
-    if (!info.permissions || !(info.permissions.push || info.permissions.admin)) throw new Error(t("login_erro"));
-    try { const u = await fetch("https://api.github.com/user", { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()); S.auth.login = u.login || ""; } catch { /* opcional */ }
-    sessionStorage.setItem("gh_auth", JSON.stringify(S.auth));
-    return true;
-  } catch (e) { S.auth = null; sessionStorage.removeItem("gh_auth"); throw e; }
-}
-
-/* ---------------- Componentes de formulário ---------------- */
-function marcar() {
-  if (!W || !S.auth) return;
-  sujo = true; S.gestaoSujo = true; S.cfg = W;
-  const b = $("#btn-guardar"); if (b) b.classList.add("pulsar");
-  const c = $(".adm-cab .linha"); if (c && !$(".adm-pend")) c.prepend(h("span", { class: "adm-pend" }, "● " + L("Alterações por publicar", "Unpublished changes")));
-}
-function campo(label, obj, chave, opts = {}) {
-  const tipo = opts.tipo || "text";
-  const inp = opts.area ? h("textarea", { rows: opts.rows || 3 }, obj[chave] ?? "") : h("input", { type: tipo, value: obj[chave] ?? "", step: opts.step });
-  if (tipo === "checkbox") { inp.checked = !!obj[chave]; inp.addEventListener("change", () => { obj[chave] = inp.checked; marcar(); opts.depois && opts.depois(); }); }
-  else inp.addEventListener("input", () => { obj[chave] = tipo === "number" ? (inp.value === "" ? null : Number(inp.value)) : inp.value; marcar(); opts.depois && opts.depois(); });
-  return h("label", { class: "campo" + (tipo === "checkbox" ? " chk" : "") }, tipo === "checkbox" ? [inp, " ", label] : [h("span", {}, label), inp], opts.ajuda ? h("small", {}, opts.ajuda) : null);
-}
-function bilingue(label, obj, chave, opts = {}) {
-  if (!obj[chave] || typeof obj[chave] !== "object") obj[chave] = { pt: obj[chave] || "", en: "" };
-  return h("div", { class: "bilingue" }, h("div", { class: "bl" }, label),
-    h("div", { class: "duas" }, campo("PT", obj[chave], "pt", opts), campo("EN", obj[chave], "en", opts)));
-}
-function escolha(label, obj, chave, opcoes, opts = {}) {
-  const sel = h("select", { onchange: e => { obj[chave] = e.target.value === "" ? undefined : e.target.value; if (obj[chave] === undefined) delete obj[chave]; marcar(); opts.depois && opts.depois(); } },
-    opcoes.map(([v, l]) => h("option", { value: v, selected: String(obj[chave] ?? "") === String(v) }, l)));
-  return h("label", { class: "campo" }, h("span", {}, label), sel, opts.ajuda ? h("small", {}, opts.ajuda) : null);
-}
-function carregar(label, obj, chave, pasta, opts = {}) {
-  const prev = opts.imagem ? h("img", { class: "prev-img", src: obj[chave] || "" }) : null;
-  const inpUrl = h("input", { type: "text", value: obj[chave] || "", oninput: e => { obj[chave] = e.target.value; marcar(); if (prev) prev.src = e.target.value; } });
-  const ficheiro = h("input", { type: "file", accept: opts.accept || "", style: "display:none", onchange: async e => {
-    const f = e.target.files[0]; if (!f) return;
-    if (f.size > 25 * 1024 * 1024) { toast(L("Ficheiro maior que 25 MB.", "File larger than 25 MB."), "erro"); return; }
-    const ext = f.name.includes(".") ? f.name.split(".").pop().toLowerCase() : "";
-    const nome = `${pasta}/${slug(f.name.replace(/\.[^.]+$/, ""))}${ext ? "." + ext : ""}`;
-    try {
-      toast(L("A enviar ", "Uploading ") + f.name + "…");
-      await gravarFicheiro(nome, await fileToB64(f), `Portal: carregar ${nome}`);
-      obj[chave] = nome; inpUrl.value = nome; if (prev) prev.src = URL.createObjectURL(f); marcar();
-      toast(L("Ficheiro enviado. Grave as alterações para o publicar.", "File uploaded. Save the changes to publish it."), "ok");
-    } catch (err) { toast(err.message, "erro", 8000); }
-  } });
-  return h("div", { class: "campo" }, h("span", {}, label), prev, h("div", { class: "linha" }, inpUrl, ficheiro,
-    h("button", { class: "btn", type: "button", onclick: () => ficheiro.click() }, "⭱ " + L("Carregar ficheiro", "Upload file"))),
-    h("small", {}, opts.ajuda || L("Carregue um ficheiro ou cole uma ligação (https://…).", "Upload a file or paste a link (https://…).")));
-}
-function campoLista(label, arr, definir, ajuda) {
-  const inp = h("input", { type: "text", value: (arr || []).map(x => (typeof x === "string" ? x : x.campo)).join(", "),
-    oninput: e => { definir(e.target.value.split(",").map(x => x.trim()).filter(Boolean)); marcar(); } });
-  return h("label", { class: "campo" }, h("span", {}, label), inp, ajuda ? h("small", {}, ajuda) : null);
-}
-function editorLista(arr, novo, desenharItem, titulo) {
-  const box = h("div", { class: "lista-ed" });
-  const desenhar = () => {
-    box.innerHTML = "";
-    arr.forEach((it, i) => {
-      const cab = h("div", { class: "item-cab" }, h("strong", {}, `${i + 1}. ${titulo(it) || "—"}`),
-        h("span", {},
-          h("button", { class: "btn mini", title: "↑", disabled: i === 0, onclick: () => { [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; marcar(); desenhar(); } }, "↑"),
-          h("button", { class: "btn mini", title: "↓", disabled: i === arr.length - 1, onclick: () => { [arr[i + 1], arr[i]] = [arr[i], arr[i + 1]]; marcar(); desenhar(); } }, "↓"),
-          h("button", { class: "btn mini perigo", onclick: () => { if (confirm(L("Remover este item?", "Remove this item?"))) { arr.splice(i, 1); marcar(); desenhar(); } } }, "✕")));
-      const corpo = h("div", { class: "item-corpo" });
-      const det = h("details", { class: "item" }, h("summary", {}, cab), corpo);
-      det.addEventListener("toggle", () => { if (det.open && !corpo.childNodes.length) desenharItem(it, corpo); });
-      box.append(det);
-    });
-    box.append(h("button", { class: "btn", onclick: () => { arr.push(novo()); marcar(); desenhar(); box.lastElementChild.previousElementSibling.open = true; } }, "+ " + t("adicionar")));
-  };
-  desenhar();
-  return box;
+const redesenhar = debounce(() => desenharPagina({ manterScroll: true }), 350);
+const redesenharTudo = debounce(() => { desenharMoldura(); }, 300);
+function alterou({ estrutura = false } = {}) {
+  guardarRascunho(); actualizarEstado();
+  if (estrutura) redesenharTudo(); else redesenhar();
 }
 
-/* ---------------- Opções de campos ---------------- */
-const MEDIDAS = () => [["contagem", L("Contagem de registos", "Record count")], ["soma", L("Soma de um campo", "Sum of a field")], ["media", L("Média de um campo", "Average of a field")],
-  ["razao", L("Razão campo ÷ campo 2", "Ratio field ÷ field 2")], ["percentagem", L("Percentagem que cumpre o filtro (indicadores)", "Share meeting the filter (indicators)")],
-  ["percentagem_registos", L("% dos registos com cada categoria (gráficos)", "% of records with each category (charts)")], ["distintos", L("Nº de valores diferentes", "Number of distinct values")],
-  ["especial", L("Especial (levantamento ecológico)", "Special (ecological survey)")]];
-const TIPOS = () => [["barras", L("Barras verticais", "Vertical bars")], ["barrash", L("Barras horizontais", "Horizontal bars")], ["empilhado", L("Barras empilhadas", "Stacked bars")],
-  ["pizza", L("Anel (pizza)", "Donut")], ["linha", L("Linha", "Line")], ["area", L("Área (linha preenchida)", "Area (filled line)")],
-  ["treemap", L("Mosaico (treemap)", "Treemap")], ["sankey", L("Fluxo (sankey): categorias → divisão", "Flow (sankey): categories → split")], ["gauge", L("Medidor (um só valor)", "Gauge (single value)")], ["mapa", L("Mapa", "Map")], ["tabela", L("Tabela de registos", "Record table")],
-  ["cobertura", L("Registos por província", "Records by province")], ["texto", L("Texto", "Text")], ["imagem", L("Imagem", "Image")]];
-const ICONES_OPS = () => [["lista", L("Lista", "List")], ["mapa", L("Mapa", "Map")], ["alerta", L("Alerta", "Alert")], ["folha", L("Folha", "Leaf")], ["muda", L("Muda", "Seedling")],
-  ["viveiro", L("Viveiro", "Nursery")], ["grelha", L("Grelha", "Grid")], ["onda", L("Onda", "Wave")], ["pessoas", L("Pessoas", "People")], ["dinheiro", L("Dinheiro", "Money")], ["pct", "%"], ["arvore", L("Árvore", "Tree")]];
-const LARGURAS = [["1/3", "1/3"], ["1/2", "1/2"], ["2/3", "2/3"], ["1", L("Linha inteira", "Full row")]];
-const ORDENS = () => [["valor", L("Pelo valor (maior primeiro)", "By value (largest first)")], ["lista", L("Ordem da lista da ficha", "Form list order")],
-  ["provincias", L("Províncias de norte para sul", "Provinces north to south")], ["cronologica", L("Cronológica", "Chronological")], ["alfabetica", L("Alfabética", "Alphabetical")]];
-const dsOps = () => DATASETS.map(d => [d, tr(W.fontes.datasets[d].nome, S.lang)]);
-function tabOps(ds) { return Object.keys((S.schema[ds] || { tables: { main: {} } }).tables).map(tb => [tb, tb === "main" ? L("Principal", "Main") : tb]); }
-function campoOps(ds, tab, vazio = true) {
-  const sc = S.schema[ds]; const ops = vazio ? [["", "—"]] : [];
-  if (!sc) return ops;
-  let t2 = tab || "main"; const vistos = new Set();
-  while (t2 && sc.tables[t2]) {
-    for (const [c, f] of Object.entries(sc.tables[t2].fields)) if (!vistos.has(c)) { vistos.add(c); ops.push([c, `${f.label} (${c})${t2 !== tab ? " ↑" : ""}`]); }
-    t2 = sc.tables[t2].parent || (t2 !== "main" ? "main" : null);
+/* ---------- elementos de formulário ---------- */
+const grupo = (rot, ctrl, ajuda) => h("label", { class: "g-campo" }, h("span", { class: "g-rot" }, rot), ctrl, ajuda ? h("small", { class: "g-ajuda" }, ajuda) : null);
+const sel = (opts, valor, onchange, vazio) => h("select", { onchange: e => onchange(e.target.value) },
+  vazio !== undefined ? h("option", { value: "" }, vazio) : null,
+  (Array.isArray(opts) ? opts : Object.entries(opts)).map(([k, r]) => h("option", { value: k, selected: String(valor ?? "") === String(k) }, r)));
+
+function opcoesCampo(ds, tab, { virtuais, numerico } = {}) {
+  const out = [];
+  if (virtuais || ds === "*") for (const [k, r] of Object.entries(VIRTUAIS)) if (ds === "*" || k !== "_dataset") out.push([k, `${r} (automático)`]);
+  if (ds && ds !== "*") for (const c of camposDe(ds, tab || "main")) {
+    if (["image"].includes(c.tipo)) continue;
+    if (numerico && !["integer", "decimal", "calculate"].includes(c.tipo)) continue;
+    out.push([c.nome, `${c.rotulo.slice(0, 60)} · ${c.nome}`]);
   }
-  for (const [c, v] of Object.entries(VIRTUAIS_CAMPOS)) ops.push([c, `★ ${tr(v, S.lang)} (${c})`]);
-  return ops;
-}
-function datasCampos(ds) {
-  const sc = S.schema[ds]; const ops = [["", L("Data de criação do registo", "Record creation date")]];
-  if (!sc) return ops;
-  for (const [tb, T] of Object.entries(sc.tables)) for (const [c, f] of Object.entries(T.fields)) if (f.type === "date" || f.type === "datetime") ops.push([tb === "main" ? c : `${tb}.${c}`, `${f.label} (${tb === "main" ? c : tb + "." + c})`]);
-  return ops;
+  if (numerico && (ds === "*" || !ds)) out.push(["_provincia", "Província (para «valores distintos»)"], ["_entidade", "Entidade (para «valores distintos»)"]);
+  return out;
 }
 
-/* ---------------- Ecrãs ---------------- */
-const MENU = () => [
-  ["resumo", L("Resumo", "Overview"), "mapa"], ["geral", L("Geral e logótipos", "General and logos"), "folha"], ["sobre", t("nav_sobre"), "lista"], ["imagens", L("Imagens de fundo", "Background images"), "onda"],
-  ["documentos", t("nav_documentos"), "lista", () => (W.documentos || []).length], ["fichas", t("nav_fichas"), "muda", () => (W.fichas || []).length],
-  ["fontes", L("Fontes de dados", "Data sources"), "grelha", () => `${DATASETS.filter(d => W.fontes.datasets[d] && W.fontes.datasets[d].url).length}/${DATASETS.length}`],
-  ["dashboard", t("nav_dashboard"), "pct", () => (W.dashboard.paginas || []).length], ["tecnica", t("nav_tecnica"), "arvore", () => ((W.tecnica || {}).paineis || []).length],
-  ["validacao", t("tec_validacao"), "alerta"], ["entidade", L("Os meus dados (entidades)", "My data (organisations)"), "pessoas"], ["acesso", L("Privacidade e acesso", "Privacy and access"), "pessoas"], ["backup", L("Cópia de segurança", "Backup"), "dinheiro"]
-];
-const TITULOS = () => ({ resumo: [L("Bem-vindo à gestão do portal", "Welcome to portal management"), L("Escolha o que quer alterar. Nada fica público até carregar em “Publicar alterações”.", "Choose what to change. Nothing goes public until you click “Publish changes”.")],
-  publicar: [L("Publicar", "Publish"), L("Torne públicas as alterações feitas nesta sessão.", "Make the changes from this session public.")],
-  github: [L("Ligação GitHub", "GitHub connection"), L("Repositório onde o portal está guardado.", "Repository where the portal is stored.")] });
-
-let iconeFn = null;
-function ic(nome) { return iconeFn ? iconeFn(nome, "ic") : h("span"); }
-
-export async function renderGestao(app) {
-  if (!iconeFn) { try { iconeFn = (await import("./dash.js")).icone; } catch { /* sem ícones */ } }
-  app.innerHTML = "";
-  document.body.classList.add("modo-gestao");
-  if (!S.auth) return renderLogin(app);
-  if (!W) W = S.cfg;
-  S.gestaoSujo = sujo;
-  const menu = MENU();
-  const tit = TITULOS()[seccao] || [ (menu.find(m => m[0] === seccao) || [, ""])[1], "" ];
-  const conteudo = h("div", { class: "adm-conteudo" });
-  const item = (k, label, icn, cont) => h("a", { class: "adm-item" + (seccao === k ? " active" : ""), onclick: () => { seccao = k; renderGestao(app); } },
-    ic(icn), h("span", {}, label), cont !== undefined && cont !== null ? h("b", { class: "adm-cont" }, String(cont)) : null);
-  app.append(h("div", { class: "adm" },
-    h("aside", { class: "adm-lado" },
-      h("div", { class: "adm-marca" }, h("img", { src: W.portal.logoInom, alt: "InOM" }), h("span", {}, L("GESTÃO DO PORTAL", "PORTAL MANAGEMENT"))),
-      h("nav", { class: "adm-menu" }, menu.map(([k, l, icn, c]) => item(k, l, icn, c ? c() : null)),
-        h("hr"), item("publicar", L("Publicar", "Publish"), "folha", sujo ? "•" : null), item("github", L("Ligação GitHub", "GitHub connection"), "pessoas")),
-      h("div", { class: "adm-rodape" },
-        h("div", { class: "adm-estado" }, L("Ligado a ", "Connected to "), h("strong", {}, `${S.auth.owner}/${S.auth.repo}`), ` (${S.auth.branch})`),
-        h("a", { href: "#/sobre", class: "adm-site", onclick: () => document.body.classList.remove("modo-gestao") }, L("Abrir o site ↗", "Open the site ↗")))),
-    h("section", { class: "adm-main" },
-      h("header", { class: "adm-cab" },
-        h("div", {}, h("h1", {}, tit[0]), tit[1] ? h("p", {}, tit[1]) : null),
-        h("div", { class: "linha" },
-          sujo ? h("span", { class: "adm-pend" }, "● " + L("Alterações por publicar", "Unpublished changes")) : null,
-          h("button", { class: "btn adm-btn", onclick: preVisualizar }, L("Pré-visualizar", "Preview")),
-          h("button", { id: "btn-guardar", class: "btn adm-pub" + (sujo ? " pulsar" : ""), onclick: guardar }, L("Publicar alterações", "Publish changes")))),
-      conteudo)));
-  const secs = { resumo: secResumo, publicar: secPublicar, github: secGithub, geral: secGeral, sobre: secSobre, imagens: secImagens, documentos: secDocumentos, fichas: secFichas, fontes: secFontes, dashboard: secDashboard, tecnica: secTecnica, validacao: secValidacao, entidade: secEntidade, acesso: secAcesso, backup: secBackup };
-  (secs[seccao] || secResumo)(conteudo);
-}
-
-function preVisualizar() { S.preview = true; S.cfg = W; document.body.classList.remove("modo-gestao"); location.hash = "#/sobre"; }
-
-function secResumo(el) {
-  const fontes = DATASETS.filter(d => W.fontes.datasets[d] && W.fontes.datasets[d].url).length;
-  const cartoes = [[(W.dashboard.paginas || []).length, L("páginas do dashboard", "dashboard pages"), "dashboard"], [(W.documentos || []).length, L("documentos", "documents"), "documentos"],
-    [(W.fichas || []).length, L("fichas de campo", "field forms"), "fichas"], [`${fontes}/${DATASETS.length}`, L("fontes de dados ligadas", "data sources connected"), "fontes"]];
-  el.append(h("div", { class: "adm-cartoes" }, cartoes.map(([n, l, k]) => h("a", { class: "adm-cartao", onclick: () => { seccao = k; renderGestao($("#app")); } }, h("strong", {}, String(n)), h("span", {}, l)))));
-  const passos = [L("Faça as alterações nas secções do menu à esquerda: textos (em português e inglês), logótipos, documentos, fichas, fontes de dados e gráficos.", "Make changes in the sections of the left menu: texts (Portuguese and English), logos, documents, forms, data sources and charts."),
-    L("Use “Pré-visualizar” para ver o portal com as alterações antes de as tornar públicas.", "Use “Preview” to see the portal with your changes before making them public."),
-    L("Carregue em “Publicar alterações”. O site é actualizado em 1 a 2 minutos.", "Click “Publish changes”. The site updates in 1 to 2 minutes."),
-    L(`Está ligado ao GitHub (${S.auth.owner}/${S.auth.repo}). Pode publicar.`, `Connected to GitHub (${S.auth.owner}/${S.auth.repo}). You can publish.`)];
-  el.append(h("div", { class: "adm-caixa" }, h("h3", {}, L("Como funciona", "How it works")), h("ol", { class: "adm-passos" }, passos.map(p => h("li", {}, p)))));
-  if (fontes < DATASETS.length && W.fontes.modoDemo) el.append(h("div", { class: "adm-caixa aviso" }, h("strong", {}, L("Dados de demonstração activos. ", "Demo data active. ")),
-    L("Ligue os Feature Services em ", "Connect the Feature Services in "), h("a", { onclick: () => { seccao = "fontes"; renderGestao($("#app")); } }, L("Fontes de dados", "Data sources")), "."));
-}
-
-function secPublicar(el) {
-  el.append(h("div", { class: "adm-caixa" },
-    h("h3", {}, sujo ? L("Há alterações por publicar", "There are unpublished changes") : L("Tudo publicado", "Everything is published")),
-    h("p", {}, sujo ? L("As alterações só estão neste navegador. Publique para as tornar visíveis a todos.", "Changes are only in this browser. Publish to make them visible to everyone.") : L("Não há alterações pendentes nesta sessão.", "No pending changes in this session.")),
-    h("div", { class: "linha" }, h("button", { class: "btn adm-pub", disabled: !sujo, onclick: guardar }, L("Publicar alterações", "Publish changes")),
-      h("button", { class: "btn", disabled: !sujo, onclick: descartar }, L("Descartar alterações", "Discard changes")))));
-  const hist = h("div", { class: "adm-caixa" }, h("h3", {}, L("Últimas publicações", "Latest publications")), h("p", { class: "nota" }, t("carregando")));
-  el.append(hist);
-  gh(`commits?path=config/portal.json&sha=${encodeURIComponent(S.auth.branch)}&per_page=10`).then(cs => {
-    hist.lastChild.remove();
-    hist.append(h("table", { class: "tabela" }, h("tbody", {}, (cs || []).map(c => h("tr", {}, h("td", {}, new Date(c.commit.author.date).toLocaleString(S.lang === "en" ? "en-GB" : "pt-PT")),
-      h("td", {}, c.commit.author.name), h("td", {}, c.commit.message.split("\n")[0]), h("td", {}, h("a", { href: c.html_url, target: "_blank", rel: "noopener" }, c.sha.slice(0, 7))))))),
-      h("p", { class: "nota" }, L("Para reverter uma publicação, abra-a no GitHub e use “Revert”, ou reponha uma cópia em Cópia de segurança.", "To undo a publication, open it on GitHub and use “Revert”, or restore a copy in Backup.")));
-  }).catch(e => { hist.lastChild.textContent = e.message; });
-}
-
-function secGithub(el) {
-  const a = S.auth;
-  el.append(h("div", { class: "adm-caixa" },
-    h("table", { class: "tabela mini" }, h("tbody", {},
-      [[L("Conta", "Account"), a.login ? "@" + a.login : "—"], [L("Repositório", "Repository"), `${a.owner}/${a.repo}`], [L("Ramo", "Branch"), a.branch]].map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", {}, h("strong", {}, v)))))),
-    h("div", { class: "linha", style: "margin-top:.8rem" },
-      h("a", { class: "btn", href: `https://github.com/${a.owner}/${a.repo}`, target: "_blank", rel: "noopener" }, L("Abrir o repositório ↗", "Open the repository ↗")),
-      h("button", { class: "btn perigo", onclick: sair }, t("login_sair"))),
-    h("p", { class: "nota" }, L("O token fica só neste separador do navegador e é apagado quando o fecha. Quando expirar, crie um novo no GitHub.", "The token stays only in this browser tab and is removed when you close it. When it expires, create a new one on GitHub."))));
-}
-
-function renderLogin(app) {
-  const def = repoPadrao();
-  const st = { owner: def.owner, repo: def.repo, branch: def.branch, token: "" };
-  const erro = h("p", { class: "erro-txt" });
-  const btn = h("button", { class: "btn adm-pub largo", onclick: async () => {
-    erro.textContent = ""; btn.disabled = true; btn.textContent = L("A verificar…", "Checking…");
-    try { await entrar(st.owner.trim(), st.repo.trim(), st.branch.trim() || "main", st.token.replace(/\s+/g, "")); seccao = "resumo"; renderGestao(app); }
-    catch (err) { erro.textContent = err.message || t("login_erro"); }
-    finally { btn.disabled = false; btn.textContent = t("login_entrar"); }
-  } }, t("login_entrar"));
-  const imL = imagem(S.cfg, "hero");
-  app.append(h("div", { class: "adm-login" + (imL ? " com-img" : ""), style: imL ? `--img:url("${String(imL.url).replace(/"/g, "%22")}")` : undefined }, h("div", { class: "adm-login-caixa" },
-    h("div", { class: "adm-marca" }, h("img", { src: S.cfg.portal.logoInom, alt: "InOM" }), h("span", {}, L("GESTÃO DO PORTAL", "PORTAL MANAGEMENT"))),
-    h("h1", {}, t("login_titulo")), h("p", {}, t("login_intro")),
-    h("div", { class: "duas" }, campo(t("login_owner"), st, "owner"), campo(t("login_repo"), st, "repo")),
-    campo(t("login_branch"), st, "branch"),
-    campo(t("login_token"), st, "token", { tipo: "password" }),
-    h("p", { class: "nota" }, t("login_ajuda")), erro, btn,
-    h("a", { class: "adm-site", href: "#/sobre", onclick: () => document.body.classList.remove("modo-gestao") }, "← " + L("Voltar ao portal", "Back to the portal")))));
-  sujo = false;
-}
-
-async function guardar() {
-  try {
-    W.versao = (W.versao || 1);
-    await gravarFicheiro("config/portal.json", b64utf8(JSON.stringify(W, null, 1)), `Portal: actualização da configuração (${new Date().toISOString().slice(0, 16)})`);
-    sujo = false; S.gestaoSujo = false; S.preview = false; if (location.hash.startsWith("#/gestao")) renderGestao($("#app"));
-    toast(L("Guardado no GitHub. O site público actualiza em 1 a 2 minutos.", "Saved to GitHub. The public site updates in 1 to 2 minutes."), "ok", 6000);
-  } catch (e) { toast(L("Erro ao guardar: ", "Save error: ") + e.message, "erro", 10000); }
-}
-async function descartar() {
-  if (!confirm(L("Descartar todas as alterações não guardadas?", "Discard all unsaved changes?"))) return;
-  const r = await fetch("config/portal.json?v=" + Date.now()); W = completarConfig(await r.json()); S.cfg = W; sujo = false; S.gestaoSujo = false; S.preview = false; renderShell(); renderGestao($("#app"));
-}
-function sair() { if (sujo && !confirm(L("Há alterações não guardadas. Sair mesmo assim?", "There are unsaved changes. Sign out anyway?"))) return; S.auth = null; sessionStorage.removeItem("gh_auth"); W = null; sujo = false; renderGestao($("#app")); }
-window.addEventListener("beforeunload", e => { if (sujo) { e.preventDefault(); e.returnValue = ""; } });
-
-/* ---------------- Secções ---------------- */
-function titulo(el, pt, en, ajuda) { el.append(h("h3", {}, L(pt, en)), ajuda ? h("p", { class: "nota" }, ajuda) : null); }
-
-function secGeral(el) {
-  const p = W.portal, actualizar = () => renderShell();
-  titulo(el, "Geral e logótipos", "General and logos");
-  el.append(bilingue(L("Nome do portal", "Portal name"), p, "nome", { depois: actualizar }), bilingue(L("Subtítulo", "Subtitle"), p, "subtitulo", { depois: actualizar }),
-    h("div", { class: "tres" }, campo(L("Cor principal", "Main colour"), p, "corPrimaria", { tipo: "color", depois: actualizar }),
-      campo(L("Cor secundária", "Secondary colour"), p, "corSecundaria", { tipo: "color", depois: actualizar }), campo(L("Cor de destaque", "Accent colour"), p, "corDestaque", { tipo: "color", depois: actualizar })),
-    carregar(L("Logótipo do InOM (cabeçalho e relatório PDF)", "InOM logo (header and PDF report)"), p, "logoInom", "assets/img", { imagem: true, accept: "image/*", ajuda: L("PNG ou SVG com fundo transparente. Aparece à esquerda no cabeçalho.", "PNG or SVG with transparent background. Shown on the left of the header.") }),
-    carregar(L("Logótipo de apoio (rodapé)", "Support logo (footer)"), p, "logoApoio", "assets/img", { imagem: true, accept: "image/*" }),
-    campo(L("Nome da entidade de apoio", "Supporting entity name"), p, "nomeApoio", { depois: actualizar }),
-    bilingue(L("Texto junto ao logótipo de apoio", "Text next to support logo"), p, "textoApoio", { depois: actualizar }),
-    bilingue(L("Texto do rodapé", "Footer text"), p, "rodape", { depois: actualizar }),
-    campo(L("E-mail de contacto (opcional)", "Contact e-mail (optional)"), p, "contacto", { tipo: "email", depois: actualizar }));
-}
-
-/* Reduz a foto no navegador (máx. 1920 px, JPEG) para o site carregar depressa. */
-function reduzirImagem(f, max = 1920) {
-  return new Promise((ok, falha) => {
-    const img = new Image(); const u = URL.createObjectURL(f);
-    img.onload = () => {
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const cv = document.createElement("canvas"); cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
-      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(u);
-      ok(cv.toDataURL("image/jpeg", 0.82));
-    };
-    img.onerror = () => falha(new Error(L("Não foi possível ler a imagem.", "Could not read the image.")));
-    img.src = u;
+async function carregarFicheiro(aceitar, pasta) {
+  return new Promise(res => {
+    const inp = h("input", { type: "file", accept: aceitar, style: { display: "none" }, onchange: async () => {
+      const f = inp.files[0]; inp.remove(); if (!f) return res(null);
+      if (f.size > 25e6) { toast("Ficheiro demasiado grande (máximo 25 MB).", "erro"); return res(null); }
+      let dataURL = await lerFicheiro(f);
+      let nome = f.name;
+      if (/^image\/(jpeg|png|webp)/.test(f.type) && f.size > 500e3) { dataURL = await reduzir(dataURL); nome = nome.replace(/\.\w+$/, ".jpg"); }
+      const ext = (nome.split(".").pop() || "bin").toLowerCase();
+      const caminho = `${pasta}/${hoje()}-${slug(nome.replace(/\.\w+$/, "")).slice(0, 40)}.${ext}`;
+      const base64 = dataURL.split(",")[1];
+      const blob = await (await fetch(dataURL)).blob();
+      S.pendentes[caminho] = { base64, url: URL.createObjectURL(blob), nome: f.name, bytes: blob.size };
+      actualizarEstado();
+      if (!GH.ligado()) toast("Ficheiro preparado. Ligue o GitHub e publique para ele ficar no site.", "aviso", 6000);
+      res(caminho);
+    } });
+    document.body.append(inp); inp.click();
   });
 }
+function reduzir(dataURL, max = 1920) {
+  return new Promise(res => { const img = new Image(); img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    res(c.toDataURL("image/jpeg", 0.85)); }; img.src = dataURL; });
+}
 
-function secImagens(el) {
-  const p = W.portal; p.imagens = p.imagens || {};
-  const I = p.imagens;
-  titulo(el, "Imagens de fundo", "Background images", L("Fotografias de mangal e ervas marinhas usadas no topo da página Sobre, nos cartões dos ecossistemas, no cabeçalho de cada página do dashboard e no ecrã de entrada da gestão. Por omissão usam-se fotos livres do Wikimedia Commons; pode carregar fotos próprias (são reduzidas automaticamente).",
-    "Mangrove and seagrass photos used at the top of the About page, on the ecosystem cards, in each dashboard page header and on the management sign-in screen. By default free photos from Wikimedia Commons are used; you can upload your own (they are resized automatically)."));
-  el.append(campo(L("Mostrar imagens de fundo", "Show background images"), { get v() { return I.mostrar !== false; }, set v(x) { I.mostrar = x; } }, "v", { tipo: "checkbox", depois: () => renderShell() }));
-  const NOMES = { hero: [L("Principal (topo da página Sobre e entrada da gestão)", "Main (top of the About page and sign-in)"), L("Visão geral, Sobre os dados", "Overview, About the data")],
-    mangal: [L("Mangal", "Mangroves"), L("Cartão Mangal e páginas de mangal do dashboard", "Mangrove card and mangrove dashboard pages")],
-    ervas: [L("Ervas marinhas", "Seagrasses"), L("Cartão Ervas marinhas e página de ervas do dashboard", "Seagrass card and seagrass dashboard page")] };
-  for (const k of IMAGENS_SLOTS) {
-    const caixa = h("div", { class: "adm-caixa img-slot" });
-    const desenhar = () => {
-      caixa.innerHTML = "";
-      const atual = { ...IMAGENS_PADRAO[k], ...(I[k] || {}) };
-      const proprio = !!(I[k] && I[k].url);
-      const prev = h("div", { class: "img-prev", style: `background-image:url("${String(atual.url || "").replace(/"/g, "%22")}")` }, h("span", {}, proprio ? L("Foto própria", "Own photo") : L("Foto padrão", "Default photo")));
-      const ficheiro = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async e => {
-        const f = e.target.files[0]; if (!f) return;
-        try {
-          toast(L("A preparar e enviar a foto…", "Preparing and uploading the photo…"));
-          const dataUrl = await reduzirImagem(f);
-          const nome = `assets/img/fundo-${k}-${Date.now().toString(36)}.jpg`;
-          await gravarFicheiro(nome, dataUrl.split(",")[1], `Portal: imagem de fundo ${k}`);
-          I[k] = { url: nome, credito: { pt: "", en: "" }, link: "" }; marcar(); desenhar();
-          caixa.querySelector(".img-prev").style.backgroundImage = `url("${dataUrl}")`; // o site só mostra o ficheiro novo após publicar
-          toast(L("Foto enviada. Escreva o crédito e clique em Publicar alterações.", "Photo uploaded. Add the credit and click Publish changes."), "ok", 6000);
-        } catch (err) { toast(err.message, "erro", 8000); }
-      } });
-      I[k] = I[k] || {};
-      caixa.append(h("div", { class: "img-cab" }, h("div", {}, h("strong", {}, NOMES[k][0]), h("small", {}, NOMES[k][1]))), prev,
-        h("div", { class: "linha" }, ficheiro, h("button", { class: "btn", onclick: () => ficheiro.click() }, "⭱ " + L("Carregar foto", "Upload photo")),
-          proprio ? h("button", { class: "btn claro", onclick: () => { delete I[k]; marcar(); desenhar(); } }, "↺ " + L("Voltar à foto padrão", "Back to default photo")) : null),
-        proprio ? h("div", {}, campo(L("Endereço da imagem", "Image address"), I[k], "url", { depois: () => { prev.style.backgroundImage = `url("${I[k].url}")`; } }),
-          bilingue(L("Crédito (autor da foto, local)", "Credit (photographer, place)"), I[k], "credito")) : h("p", { class: "nota" }, "📷 " + tr(atual.credito, S.lang)));
-    };
-    desenhar(); el.append(caixa);
+function escolherImagem(atual, cb) {
+  const lista = [...IMAGENS.map(i => ({ url: i.url, nome: i.nome })), ...Object.keys(S.pendentes).filter(k => /\.(jpe?g|png|webp|gif|svg)$/i.test(k)).map(k => ({ url: k, nome: S.pendentes[k].nome + " (por publicar)" }))];
+  const grelha = h("div", { class: "g-galeria" });
+  const m = modal("Escolher imagem", h("div", {}, h("p", { class: "suave" }, "Imagens incluídas, as que carregou e as já publicadas no site."), grelha), { largura: 760 });
+  const pintar = arr => { grelha.innerHTML = ""; arr.forEach(i => grelha.append(h("button", { class: "g-gal-item" + (i.url === atual ? " activo" : ""), onclick: () => { cb(i.url); m.fechar(); } }, h("img", { src: imgURL(i.url), alt: "" }), h("small", {}, i.nome)))); };
+  pintar(lista);
+  if (GH.ligado()) GH.arvore().then(t => { const ext = t.ficheiros.filter(f => /^assets\/(uploads|img)\/.*\.(jpe?g|png|webp|gif|svg)$/i.test(f.path)).map(f => ({ url: f.path, nome: f.path.split("/").pop() })); pintar([...lista, ...ext]); }).catch(() => { /* */ });
+}
+
+function editor(sp, obj, ctx) {
+  const v = obj[sp.k];
+  const set = (val, opts) => { if (val === "" || val === undefined || val === null) delete obj[sp.k]; else obj[sp.k] = val; alterou(opts); };
+  const dsCtx = obj.dataset ?? ctx.ds, tabCtx = obj.tabela ?? ctx.tab;
+  if (["texto", "area", "md"].includes(sp.tipo) && !sp.mono && S.cfg.site.bilingue !== false) return editorBilingue(sp, obj);
+  switch (sp.tipo) {
+    case "texto": case "url": return grupo(sp.rotulo, h("input", { type: "text", value: v ?? "", placeholder: sp.tipo === "url" ? "https://… ou #/pagina" : "", oninput: e => set(e.target.value) }), sp.ajuda);
+    case "data": return grupo(sp.rotulo, h("input", { type: "date", value: v ?? "", onchange: e => set(e.target.value) }), sp.ajuda);
+    case "numero": return grupo(sp.rotulo, h("input", { type: "number", value: v ?? "", min: sp.min, max: sp.max, step: "any", oninput: e => set(e.target.value === "" ? "" : Number(e.target.value)) }), sp.ajuda);
+    case "area": return grupo(sp.rotulo, h("textarea", { rows: 3, oninput: e => set(e.target.value) }, v ?? ""), sp.ajuda);
+    case "md": return grupo(sp.rotulo, editorMD(v ?? "", t => set(t)), sp.ajuda || "Negrito: **texto** · Itálico: *texto* · Ligação: [texto](endereço) · Lista: - item");
+    case "bool": return h("label", { class: "g-bool" }, h("input", { type: "checkbox", checked: sp.k === "pesquisa" || sp.k === "descarregar" || sp.k === "botaoAbrir" || sp.k === "qr" || sp.k === "formulario" || sp.k === "web" || sp.k === "fixo" ? v !== false : !!v, onchange: e => set(e.target.checked) }), h("span", {}, sp.rotulo));
+    case "cor": return grupo(sp.rotulo, h("div", { class: "g-linha" }, h("input", { type: "color", value: v || "#1f6f8b", oninput: e => set(e.target.value) }), h("button", { class: "btn claro pequeno", onclick: e => { e.preventDefault(); set(""); refazer(); } }, "Automática")), sp.ajuda);
+    case "select": return grupo(sp.rotulo, sel(sp.opcoes, v, x => set(x), "—"), sp.ajuda);
+    case "multi": return grupo(sp.rotulo, h("div", { class: "g-multi" }, Object.entries(sp.opcoes).map(([k, r]) => h("label", {}, h("input", { type: "checkbox", checked: (v || []).includes(k), onchange: e => { const s = new Set(obj[sp.k] || []); e.target.checked ? s.add(k) : s.delete(k); set([...s]); } }), r))));
+    case "icone": return grupo(sp.rotulo, h("div", { class: "g-icones" }, h("button", { class: "g-ic" + (!v ? " activo" : ""), title: "Nenhum", onclick: e => { e.preventDefault(); set(""); refazer(); } }, "—"), ICONES.map(n => h("button", { class: "g-ic" + (v === n ? " activo" : ""), title: n, onclick: e => { e.preventDefault(); set(n); refazer(); } }, icone(n, 18)))));
+    case "imagem": {
+      const prev = h("div", { class: "g-img-prev", style: { backgroundImage: v ? `url("${imgURL(v)}")` : "none" } }, v ? null : icone("imagem", 22));
+      const inp = h("input", { type: "text", value: v ?? "", placeholder: "Endereço da imagem", oninput: e => { set(e.target.value); prev.style.backgroundImage = `url("${imgURL(e.target.value)}")`; } });
+      return grupo(sp.rotulo, h("div", { class: "g-img" }, prev, h("div", {}, inp, h("div", { class: "g-linha" },
+        h("button", { class: "btn claro pequeno", onclick: async e => { e.preventDefault(); const c = await carregarFicheiro("image/*", "assets/uploads"); if (c) { set(c); refazer(); } } }, icone("nuvem", 14), " Carregar"),
+        h("button", { class: "btn claro pequeno", onclick: e => { e.preventDefault(); escolherImagem(v, u => { set(u); refazer(); }); } }, icone("imagem", 14), " Escolher"),
+        v ? h("button", { class: "btn claro pequeno", onclick: e => { e.preventDefault(); set(""); refazer(); } }, "Tirar") : null))), sp.ajuda);
+    }
+    case "ficheiro": return grupo(sp.rotulo, h("div", {}, h("input", { type: "text", value: v ?? "", placeholder: "Endereço do documento ou ligação", oninput: e => set(e.target.value) }),
+      h("div", { class: "g-linha" }, h("button", { class: "btn claro pequeno", onclick: async e => { e.preventDefault(); const c = await carregarFicheiro("*/*", "docs/uploads"); if (c) { set(c); refazer(); } } }, icone("nuvem", 14), " Carregar ficheiro"))), "PDF, Word, Excel, imagens… ou uma ligação externa");
+    case "dataset": return grupo(sp.rotulo, sel([...(sp.todas ? [["*", "Todas as fichas"]] : []), ...DATASETS.map(d => [d, nomeDs(d)])], v, x => { set(x); delete obj.tabela; if (obj.dimensao && !obj.dimensao.startsWith("_")) delete obj.dimensao; refazer(); }, sp.todas ? undefined : "—"));
+    case "tabela": {
+      if (!dsCtx || dsCtx === "*") return null;
+      const tabs = tabelasDe(dsCtx).filter(t => !sp.soGeo || t === "main" || S.schema.datasets[dsCtx].tabelas[t].geometria);
+      return grupo(sp.rotulo, sel(tabs.map(t => [t, rotuloTabela(dsCtx, t)]), v || "main", x => { set(x === "main" ? "" : x); refazer(); }), "As repetições da ficha são tabelas separadas");
+    }
+    case "campo": return grupo(sp.rotulo, sel(opcoesCampo(dsCtx, tabCtx, sp), v, x => { set(x); refazer(); }, sp.vazio || sp.numerico ? "—" : "Escolha…"), sp.ajuda);
+    case "campos": {
+      const inp = h("input", { type: "text", value: v ?? "", oninput: e => set(e.target.value) });
+      return grupo(sp.rotulo, h("div", {}, inp, dsCtx && dsCtx !== "*" ? sel(opcoesCampo(dsCtx, tabCtx), "", x => { if (!x) return; inp.value = [inp.value, x].filter(Boolean).join(", "); set(inp.value); }, "+ acrescentar campo…") : null));
+    }
+    case "valor": {
+      const c = obj.campo && dsCtx && dsCtx !== "*" ? campoSchema(dsCtx, obj.campo) : null;
+      if (["preenchido", "vazio"].includes(obj.op)) return null;
+      const ops = c && c.lista ? opcoes(dsCtx, c.nome) : [];
+      return grupo(sp.rotulo, ops.length ? sel(ops.map(o => [o.name, o.label]), v, x => set(x), "Escolha…") : h("input", { type: "text", value: v ?? "", oninput: e => set(e.target.value) }));
+    }
+    case "lista": return editorLista(sp, obj, { ds: dsCtx, tab: tabCtx });
+    default: return null;
   }
 }
-
-/* Carrega uma imagem e acrescenta-a ao fim do texto (PT e EN) em Markdown. */
-function inserirImagem(obj, chave, depois) {
-  const ficheiro = h("input", { type: "file", accept: "image/*", style: "display:none", onchange: async e => {
-    const f = e.target.files[0]; if (!f) return;
-    const ext = f.name.includes(".") ? f.name.split(".").pop().toLowerCase() : "jpg";
-    const nome = `assets/img/${slug(f.name.replace(/\.[^.]+$/, ""))}.${ext}`;
-    try {
-      toast(L("A enviar ", "Uploading ") + f.name + "…");
-      await gravarFicheiro(nome, await fileToB64(f), `Portal: imagem ${nome}`);
-      if (typeof obj[chave] !== "object" || obj[chave] === null) obj[chave] = { pt: obj[chave] || "", en: "" };
-      for (const l of ["pt", "en"]) obj[chave][l] = `${obj[chave][l] || ""}\n\n![${f.name.replace(/\.[^.]+$/, "")}](${nome})\n`;
-      marcar(); if (depois) depois(); else renderGestao($("#app"));
-      toast(L("Imagem inserida no fim do texto. Pode mover a linha ![…](…) para onde quiser.", "Image added at the end of the text. You can move the ![…](…) line anywhere."), "ok", 7000);
-    } catch (err) { toast(err.message, "erro", 8000); }
-  } });
-  return h("div", { class: "linha" }, ficheiro, h("button", { class: "btn", type: "button", onclick: () => ficheiro.click() }, "🖼 " + L("Inserir imagem no texto", "Insert image in the text")));
+// Texto em português e inglês. Guarda "texto" (só PT) ou {pt, en}.
+function editorBilingue(sp, obj) {
+  const v = obj[sp.k];
+  const cur = typeof v === "object" && v ? { pt: v.pt || "", en: v.en || "" } : { pt: v ?? "", en: "" };
+  const gravar = () => { if (!cur.pt && !cur.en) delete obj[sp.k]; else obj[sp.k] = cur.en ? { pt: cur.pt, en: cur.en } : cur.pt; alterou(); };
+  const ctrl = l => sp.tipo === "md" ? editorMD(cur[l], x => { cur[l] = x; gravar(); }, l === "en" ? cur.pt : "")
+    : sp.tipo === "area" ? h("textarea", { rows: 3, placeholder: l === "en" ? cur.pt : "", oninput: e => { cur[l] = e.target.value; gravar(); } }, cur[l])
+    : h("input", { type: "text", value: cur[l], placeholder: l === "en" ? (cur.pt ? "EN: " + cur.pt : "") : "", oninput: e => { cur[l] = e.target.value; gravar(); } });
+  return grupo(sp.rotulo, h("div", { class: "g-bi" }, h("div", { class: "g-bi-l" }, h("span", { class: "g-bi-tag" }, "PT"), ctrl("pt")), h("div", { class: "g-bi-l" }, h("span", { class: "g-bi-tag en" }, "EN"), ctrl("en"))),
+    sp.ajuda || (sp.tipo === "md" ? "Negrito: **texto** · Itálico: *texto* · Ligação: [texto](endereço) · Lista: - item · EN vazio = mostra o PT" : "EN vazio = mostra o texto em português"));
+}
+function editorMD(valor, onchange, ph = "") {
+  const ta = h("textarea", { rows: 5, placeholder: ph, oninput: () => onchange(ta.value) }, valor);
+  const ins = (a, b = "", ph = "texto") => { const s = ta.selectionStart, e = ta.selectionEnd, t = ta.value.slice(s, e) || ph; ta.setRangeText(a + t + b, s, e, "end"); ta.focus(); onchange(ta.value); };
+  const bt = (rot, f, t) => h("button", { class: "g-md-bt", title: t, onclick: e => { e.preventDefault(); f(); } }, rot);
+  return h("div", { class: "g-md" }, h("div", { class: "g-md-barra" },
+    bt(h("b", {}, "B"), () => ins("**", "**"), "Negrito"), bt(h("i", {}, "I"), () => ins("*", "*"), "Itálico"),
+    bt("H", () => ins("\n### ", "", "Título"), "Subtítulo"), bt("•", () => ins("\n- ", "", "item"), "Lista"),
+    bt(icone("ligacao", 14), () => { const u = prompt("Endereço da ligação:", "https://"); if (u) ins("[", `](${u})`); }, "Ligação"),
+    bt(icone("imagem", 14), async () => { const c = await carregarFicheiro("image/*", "assets/uploads"); if (c) ins("![", `](${c})`, "imagem"); }, "Inserir imagem")), ta);
+}
+function tituloItem(it, i) { return tr(it.titulo || it.rotulo || it.nome || it.texto || it.pergunta || it.quando) || (it.campo ? `${it.campo} ${it.op || "="} ${it.valor ?? ""}` : "") || (it.dataset ? nomeDs(it.dataset) : "") || (it.min !== undefined ? `≥ ${it.min}` : "") || `Item ${i + 1}`; }
+function editorLista(sp, obj, ctx) {
+  const arr = obj[sp.k] = obj[sp.k] || [];
+  const caixa = h("div", { class: "g-lista" });
+  arr.forEach((it, i) => {
+    const aberto = abertos.has(it);
+    const mover = d => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; alterou(); refazer(); };
+    caixa.append(h("div", { class: "g-item" + (aberto ? " aberto" : "") },
+      h("div", { class: "g-item-cab" },
+        h("button", { class: "g-item-tit", onclick: e => { e.preventDefault(); aberto ? abertos.delete(it) : abertos.add(it); refazer(); } }, icone(aberto ? "desce" : "direita", 14), h("span", {}, String(tituloItem(it, i)).slice(0, 60))),
+        h("button", { class: "btn-icone mini", title: "Subir", onclick: e => { e.preventDefault(); mover(-1); } }, icone("sobe", 14)),
+        h("button", { class: "btn-icone mini", title: "Descer", onclick: e => { e.preventDefault(); mover(1); } }, icone("desce", 14)),
+        h("button", { class: "btn-icone mini", title: "Duplicar", onclick: e => { e.preventDefault(); arr.splice(i + 1, 0, clone(it)); alterou(); refazer(); } }, icone("copiar", 14)),
+        h("button", { class: "btn-icone mini perigo", title: "Apagar", onclick: e => { e.preventDefault(); arr.splice(i, 1); alterou(); refazer(); } }, icone("lixo", 14))),
+      aberto ? h("div", { class: "g-item-corpo" }, sp.item.map(s => editor(s, it, ctx))) : null));
+  });
+  caixa.append(h("button", { class: "btn claro pequeno g-add", onclick: e => { e.preventDefault(); const n = sp.novo ? sp.novo() : {}; arr.push(n); abertos.add(n); alterou(); refazer(); } }, icone("mais", 14), " Acrescentar"));
+  return grupo(sp.rotulo, caixa);
 }
 
-function secSobre(el) {
-  titulo(el, "Página Sobre", "About page", L("Escreva em texto simples. Formatação: ## Título, **negrito**, *itálico*, - lista, [texto](https://ligação).", "Write plain text. Formatting: ## Heading, **bold**, *italic*, - list, [text](https://link)."));
-  if (typeof W.sobre !== "object") W.sobre = { pt: W.sobre || "", en: "" };
-  el.append(inserirImagem(W, "sobre"));
-  for (const l of ["pt", "en"]) {
-    const prev = h("div", { class: "md preview", html: window.marked ? window.marked.parse(W.sobre[l] || "") : "" });
-    const ta = h("textarea", { rows: 18, oninput: e => { W.sobre[l] = e.target.value; marcar(); prev.innerHTML = window.marked ? window.marked.parse(e.target.value) : esc(e.target.value); } }, W.sobre[l] || "");
-    el.append(h("h4", {}, l === "pt" ? "Português" : "English"), h("div", { class: "duas" }, ta, prev));
-  }
+/* ---------- vistas ---------- */
+function vMenu(el) {
+  const { pag } = (() => { const [, pid] = location.hash.replace(/^#/, "").split("/"); return { pag: S.cfg.paginas.find(p => p.id === pid) || S.cfg.paginas.find(p => !p.oculta) }; })();
+  const item = (ic, t, d, f) => h("button", { class: "g-menu-item", onclick: f }, h("span", { class: "g-menu-ic" }, icone(ic, 20)), h("span", {}, h("strong", {}, t), h("small", {}, d)), icone("direita", 16));
+  el.append(
+    h("div", { class: "g-caixa " + (S.rascunho ? "aviso" : "ok") }, h("strong", {}, S.rascunho ? "Há alterações por publicar" : "O site está igual ao publicado"),
+      h("p", {}, S.rascunho ? "As alterações já se vêem neste navegador. Para todos as verem, publique-as." : "Todas as alterações que fizer aparecem logo neste navegador, como rascunho."),
+      S.rascunho ? h("div", { class: "g-linha" }, h("button", { class: "btn primario pequeno", onclick: () => ir("Publicar", vPublicar) }, "Publicar agora"), h("button", { class: "btn claro pequeno", onclick: async () => { if (await confirmar("Descartar todas as alterações não publicadas?", "Descartar")) { descartarRascunho(); desenharMoldura(); actualizarEstado(); refazer(); } } }, "Descartar")) : null),
+    pag ? item("editar", `Editar esta página: ${tr(pag.titulo)}`, "Textos, imagens, gráficos e blocos da página aberta", () => ir(tr(pag.titulo), vPagina, pag)) : null,
+    item("estrela", "Identidade e aspecto", "Nome, logótipo, cores, letra, rodapé", () => ir("Identidade e aspecto", vIdentidade)),
+    item("menu", "Páginas e conteúdo", "Criar, ordenar, esconder e editar páginas, separadores e blocos", () => ir("Páginas e conteúdo", vPaginas)),
+    item("nuvem", "Fontes de dados", "Links dos Feature Services de cada ficha e das suas tabelas", () => ir("Fontes de dados", vFontes)),
+    item("escudo", "Privacidade", "Campos que nunca aparecem nem se descarregam", () => ir("Privacidade", vPrivacidade)),
+    item("imagem", "Ficheiros", "Imagens e documentos carregados", () => ir("Ficheiros", vFicheiros)),
+    item("guardar", "Cópia de segurança", "Backup completo do portal e restauro", () => ir("Cópia de segurança", vBackup)),
+    item("ligacao", "Ligação ao GitHub", GH.ligado() ? `Ligado a ${GH.repo().owner}/${GH.repo().repo}` : "Necessária para publicar", () => ir("Ligação ao GitHub", vGitHub)),
+    item("info", "Ajuda", "Como funciona a Gestão", () => ir("Ajuda", vAjuda)));
 }
 
-function secDocumentos(el) {
-  titulo(el, "Documentos", "Documents", L("Relatórios, guias e outros ficheiros de referência. Pode carregar o ficheiro (fica no repositório, pasta docs) ou colar uma ligação externa.", "Reports, guides and other reference files. Upload the file (stored in the repository, docs folder) or paste an external link."));
-  W.documentos = W.documentos || [];
-  el.append(editorLista(W.documentos, () => ({ titulo: { pt: L("Novo documento", "New document"), en: "" }, descricao: { pt: "", en: "" }, categoria: { pt: "", en: "" }, ano: String(new Date().getFullYear()), ficheiro: "" }),
-    (d, c) => c.append(bilingue(L("Título", "Title"), d, "titulo"), bilingue(L("Descrição", "Description"), d, "descricao", { area: true }),
-      h("div", { class: "duas" }, bilingue(t("categoria"), d, "categoria"), campo(t("ano"), d, "ano")),
-      carregar(L("Ficheiro", "File"), d, "ficheiro", "docs")), d => tr(d.titulo, S.lang)));
+function vIdentidade(el) {
+  const s = S.cfg.site;
+  const E = (sp, o = s) => { const x = editor(sp, o, {}); x?.addEventListener("input", () => alterou({ estrutura: true })); x?.addEventListener("change", () => alterou({ estrutura: true })); return x; };
+  el.append(h("h3", { class: "g-sec" }, "Nome e logótipo"),
+    E({ k: "nome", rotulo: "Nome do portal", tipo: "texto" }), E({ k: "subtitulo", rotulo: "Subtítulo", tipo: "texto" }),
+    E({ k: "logo", rotulo: "Logótipo (vazio = ícone de folha)", tipo: "imagem" }), E({ k: "favicon", rotulo: "Ícone do separador do navegador", tipo: "imagem" }),
+    h("h3", { class: "g-sec" }, "Cores"),
+    ...[["primaria", "Principal (menus, títulos, botões)"], ["secundaria", "Secundária"], ["destaque", "Destaque (etiquetas, detalhes)"], ["fundo", "Fundo das páginas"], ["texto", "Texto"]].map(([k, r]) =>
+      grupo(r, h("input", { type: "color", value: s.cores[k], oninput: e => { s.cores[k] = e.target.value; aplicarTema(); guardarRascunho(); actualizarEstado(); } }))),
+    h("div", { class: "g-linha" }, ...[["Mangal", { primaria: "#0F4C3A", secundaria: "#1F6F8B", destaque: "#E07A3F", fundo: "#F7F5EF", texto: "#1B2A26" }], ["Oceano", { primaria: "#0B3C5D", secundaria: "#328CC1", destaque: "#D9B310", fundo: "#F4F7F9", texto: "#14232E" }], ["Terra", { primaria: "#5B3A29", secundaria: "#7A8B4E", destaque: "#D1803C", fundo: "#F8F4EC", texto: "#2A1F18" }], ["Sóbrio", { primaria: "#22313F", secundaria: "#4B6584", destaque: "#2BAE66", fundo: "#F5F6F8", texto: "#1E272E" }]]
+      .map(([n, c]) => h("button", { class: "btn claro pequeno", onclick: () => { s.cores = { ...c }; alterou({ estrutura: true }); refazer(); } }, h("i", { class: "g-amostra", style: { background: c.primaria } }), n))),
+    h("h3", { class: "g-sec" }, "Letra"),
+    grupo("Títulos", sel(FONTES.map(f => [f, f]), s.fonteTitulos, x => { s.fonteTitulos = x; alterou({ estrutura: true }); })),
+    grupo("Texto", sel(FONTES.map(f => [f, f]), s.fonteTexto, x => { s.fonteTexto = x; alterou({ estrutura: true }); })),
+    h("h3", { class: "g-sec" }, "Idiomas"),
+    editor({ k: "bilingue", rotulo: "Site bilingue (botão PT/EN no menu)", tipo: "bool" }, s, {}),
+    grupo("Idioma em que o site abre", sel({ pt: "Português", en: "English" }, s.idiomaPadrao || "pt", x => { s.idiomaPadrao = x; alterou({ estrutura: true }); })),
+    h("h3", { class: "g-sec" }, "Logótipos"),
+    E({ k: "logoRelatorio", rotulo: "Logótipo nos relatórios em PDF", tipo: "imagem" }),
+    E({ k: "apoiosTitulo", rotulo: "Título da faixa de apoios (rodapé)", tipo: "texto" }),
+    E({ k: "apoios", rotulo: "Logótipos de apoio (rodapé)", tipo: "lista", item: [{ k: "nome", rotulo: "Nome", tipo: "texto", mono: true }, { k: "logo", rotulo: "Logótipo", tipo: "imagem" }, { k: "link", rotulo: "Ligação (opcional)", tipo: "url" }], novo: () => ({ nome: "Parceiro", logo: "" }) }),
+    h("h3", { class: "g-sec" }, "Faixa de aviso e rodapé"),
+    E({ k: "aviso", rotulo: "Faixa de aviso no topo (vazio = sem faixa)", tipo: "md" }), E({ k: "rodape", rotulo: "Texto do rodapé", tipo: "md" }),
+    E({ k: "redes", rotulo: "Ligações no rodapé", tipo: "lista", item: [{ k: "nome", rotulo: "Nome", tipo: "texto" }, { k: "link", rotulo: "Endereço", tipo: "url" }], novo: () => ({ nome: "Ligação", link: "https://" }) }));
 }
 
-function secFichas(el) {
-  titulo(el, "Fichas de campo", "Field forms", L("Cole a ligação de cada formulário Survey123. O ficheiro XLSForm fica guardado como referência e só aparece para descarregar se marcar a opção.", "Paste each Survey123 form link. The XLSForm file is kept for reference and is only shown for download if you tick the option."));
-  W.fichas = W.fichas || [];
-  el.append(editorLista(W.fichas, () => ({ id: "", nome: { pt: L("Nova ficha", "New form"), en: "" }, descricao: { pt: "", en: "" }, versao: "1.0", ficheiro: "", survey123: "" }),
-    (f, c) => c.append(bilingue(L("Nome", "Name"), f, "nome"), bilingue(L("Descrição", "Description"), f, "descricao", { area: true }), campo(t("versao"), f, "versao"),
-      campo(L("Ligação do formulário Survey123", "Survey123 form link"), f, "survey123", { ajuda: L("No Survey123, abra o formulário › Colaborar › copie a ligação (https://survey123.arcgis.com/share/…). O botão da app aparece automaticamente.", "In Survey123, open the form › Collaborate › copy the link (https://survey123.arcgis.com/share/…). The app button appears automatically.") }),
-      carregar(L("Ficheiro XLSForm (.xlsx)", "XLSForm file (.xlsx)"), f, "ficheiro", "fichas", { accept: ".xlsx,.xls" }),
-      campo(L("Mostrar também o botão para descarregar o ficheiro XLSForm", "Also show the button to download the XLSForm file"), f, "mostrarFicheiro", { tipo: "checkbox" })), f => tr(f.nome, S.lang)));
+const MODELOS = {
+  vazia: ["Página em branco", () => [{ id: uid(), tipo: "texto", titulo: "Título", texto: "Texto da página." }]],
+  texto: ["Texto e imagens", () => ["hero", "texto_imagem", "cartoes"].map(t => ({ id: uid(), tipo: t, ...BLOCOS[t].novo() }))],
+  documentos: ["Documentos", () => [{ id: uid(), tipo: "documentos", ...BLOCOS.documentos.novo() }]],
+  incorporar: ["Página incorporada", () => [{ id: uid(), tipo: "incorporar", ...BLOCOS.incorporar.novo() }]],
+  contacto: ["Contacto", () => [{ id: uid(), tipo: "contacto", ...BLOCOS.contacto.novo() }]],
+  ficha: ["Dashboard de uma ficha (automático)", null]
+};
+function vPaginas(el) {
+  const P = S.cfg.paginas;
+  el.append(h("p", { class: "suave" }, "A ordem desta lista é a ordem do menu. Páginas escondidas não aparecem no menu, mas continuam acessíveis pelo endereço."));
+  P.forEach((p, i) => {
+    const mover = d => { const j = i + d; if (j < 0 || j >= P.length) return; [P[i], P[j]] = [P[j], P[i]]; alterou({ estrutura: true }); refazer(); };
+    el.append(h("div", { class: "g-linha-item" + (p.oculta ? " oculto" : "") },
+      h("button", { class: "g-linha-tit", onclick: () => ir(tr(p.titulo), vPagina, p) }, p.icone ? icone(p.icone, 18) : null, h("span", {}, tr(p.titulo)), h("small", {}, `${(p.abas || []).length} separador(es)`)),
+      h("button", { class: "btn-icone mini", title: "Subir", onclick: () => mover(-1) }, icone("sobe", 14)),
+      h("button", { class: "btn-icone mini", title: "Descer", onclick: () => mover(1) }, icone("desce", 14)),
+      h("button", { class: "btn-icone mini", title: p.oculta ? "Mostrar no menu" : "Esconder do menu", onclick: () => { p.oculta = !p.oculta; alterou({ estrutura: true }); refazer(); } }, icone(p.oculta ? "olho" : "x", 14)),
+      h("button", { class: "btn-icone mini perigo", title: "Apagar", onclick: async () => { if (await confirmar(`Apagar a página «${tr(p.titulo)}» e todo o seu conteúdo?`, "Apagar")) { P.splice(i, 1); alterou({ estrutura: true }); refazer(); } } }, icone("lixo", 14))));
+  });
+  el.append(h("button", { class: "btn primario pequeno g-add", onclick: () => novaPagina() }, icone("mais", 14), " Nova página"));
+}
+function novaPagina() {
+  let modelo = "vazia", titulo = "Nova página", ds = "restauracao";
+  const corpoM = h("div", {},
+    grupo("Nome da página", h("input", { value: titulo, oninput: e => titulo = e.target.value })),
+    grupo("Começar com", sel(Object.entries(MODELOS).map(([k, [r]]) => [k, r]), modelo, x => { modelo = x; dsBox.hidden = x !== "ficha"; })),
+    h("div", { class: "dsbox", hidden: true }, grupo("Ficha", sel(DATASETS.map(d => [d, nomeDs(d)]), ds, x => ds = x))));
+  const dsBox = corpoM.querySelector(".dsbox");
+  modal("Nova página", corpoM, { botoes: [{ texto: "Cancelar" }, { texto: "Criar", classe: "primario", acao: () => {
+    let id = slug(titulo); while (S.cfg.paginas.some(p => p.id === id)) id += "-2";
+    const blocos = modelo === "ficha" ? blocosFicha(S.schema, ds, S.cfg.dados.fontes[ds].nome) : MODELOS[modelo][1]();
+    const p = { id, titulo, icone: modelo === "ficha" ? "grafico" : "doc", abas: [{ id: "principal", titulo, blocos }] };
+    S.cfg.paginas.push(p); alterou({ estrutura: true }); location.hash = `#/${id}`; ir(tr(p.titulo), vPagina, p);
+  } }] });
+}
+function vPagina(el, p) {
+  const E = sp => { const x = editor(sp, p, {}); x?.addEventListener("input", () => alterou({ estrutura: true })); return x; };
+  el.append(h("div", { class: "g-linha" }, h("a", { class: "btn claro pequeno", href: `#/${p.id}` }, icone("olho", 14), " Ver a página")),
+    E({ k: "titulo", rotulo: "Nome no menu e título", tipo: "texto" }),
+    grupo("Endereço (#/…)", h("input", { value: p.id, onchange: e => { const n = slug(e.target.value); if (S.cfg.paginas.some(x => x !== p && x.id === n)) return toast("Já existe uma página com esse endereço.", "erro"); p.id = n; alterou({ estrutura: true }); location.hash = `#/${n}`; refazer(); } }), "Só letras, números e hífens"),
+    E({ k: "icone", rotulo: "Ícone no menu", tipo: "icone" }), E({ k: "eyebrow", rotulo: "Etiqueta acima do título", tipo: "texto" }),
+    E({ k: "descricao", rotulo: "Descrição no topo", tipo: "md" }), E({ k: "imagem", rotulo: "Imagem de fundo do cabeçalho (opcional)", tipo: "imagem" }),
+    editor({ k: "oculta", rotulo: "Esconder do menu", tipo: "bool" }, p, {}),
+    editor({ k: "semCabecalho", rotulo: "Sem cabeçalho (o primeiro bloco começa no topo)", tipo: "bool" }, p, {}),
+    h("h3", { class: "g-sec" }, "Separadores"), h("p", { class: "suave" }, "Com mais de um separador, aparece uma barra de separadores no topo da página."));
+  const A = p.abas = p.abas || [];
+  A.forEach((a, i) => {
+    const mover = d => { const j = i + d; if (j < 0 || j >= A.length) return; [A[i], A[j]] = [A[j], A[i]]; alterou(); refazer(); };
+    el.append(h("div", { class: "g-linha-item" },
+      h("button", { class: "g-linha-tit", onclick: () => { location.hash = `#/${p.id}/${a.id}`; ir(tr(a.titulo), vAba, p, a); } }, a.icone ? icone(a.icone, 16) : null, h("span", {}, tr(a.titulo)), h("small", {}, `${(a.blocos || []).length} blocos`)),
+      h("button", { class: "btn-icone mini", title: "Subir", onclick: () => mover(-1) }, icone("sobe", 14)),
+      h("button", { class: "btn-icone mini", title: "Descer", onclick: () => mover(1) }, icone("desce", 14)),
+      h("button", { class: "btn-icone mini", title: "Duplicar", onclick: () => { const c = clone(a); c.id = a.id + "-copia"; c.titulo = tr(a.titulo) + " (cópia)"; A.splice(i + 1, 0, c); alterou(); refazer(); } }, icone("copiar", 14)),
+      h("button", { class: "btn-icone mini perigo", title: "Apagar", onclick: async () => { if (A.length < 2) return toast("A página precisa de pelo menos um separador.", "aviso"); if (await confirmar(`Apagar o separador «${tr(a.titulo)}»?`, "Apagar")) { A.splice(i, 1); alterou(); refazer(); } } }, icone("lixo", 14))));
+  });
+  el.append(h("div", { class: "g-linha" },
+    h("button", { class: "btn claro pequeno", onclick: () => { const t = prompt("Nome do separador:", "Novo separador"); if (!t) return; let id = slug(t); while (A.some(a => a.id === id)) id += "-2"; A.push({ id, titulo: t, blocos: [] }); alterou(); refazer(); } }, icone("mais", 14), " Separador em branco"),
+    h("button", { class: "btn claro pequeno", onclick: () => {
+      let ds = "restauracao";
+      modal("Separador automático de uma ficha", h("div", {}, h("p", {}, "Cria um separador com filtros, indicadores, gráficos das perguntas de escolha, das tabelas relacionadas, mapa e tabela de registos. Depois pode editar tudo."), grupo("Ficha", sel(DATASETS.map(d => [d, nomeDs(d)]), ds, x => ds = x))),
+        { botoes: [{ texto: "Cancelar" }, { texto: "Criar", classe: "primario", acao: () => { let id = ds; while (A.some(a => a.id === id)) id += "-2"; A.push({ id, titulo: S.cfg.dados.fontes[ds].nome, blocos: blocosFicha(S.schema, ds, S.cfg.dados.fontes[ds].nome) }); alterou(); location.hash = `#/${p.id}/${id}`; refazer(); } }] });
+    } }, icone("grafico", 14), " Separador automático de uma ficha")));
+}
+function vAba(el, p, a) {
+  const E = sp => { const x = editor(sp, a, {}); x?.addEventListener("input", () => alterou({ estrutura: true })); return x; };
+  el.append(E({ k: "titulo", rotulo: "Nome do separador", tipo: "texto" }), E({ k: "icone", rotulo: "Ícone", tipo: "icone" }), E({ k: "texto", rotulo: "Texto de introdução (opcional)", tipo: "md" }),
+    h("h3", { class: "g-sec" }, "Blocos"), h("p", { class: "suave" }, "Os blocos aparecem por esta ordem. Clique num bloco para o editar; as alterações vêem-se logo na página."));
+  const B = a.blocos = a.blocos || [];
+  B.forEach((b, i) => {
+    const def = BLOCOS[b.tipo] || { nome: b.tipo, icone: "info" };
+    const mover = d => { const j = i + d; if (j < 0 || j >= B.length) return; [B[i], B[j]] = [B[j], B[i]]; alterou(); refazer(); };
+    el.append(h("div", { class: "g-linha-item" + (b.oculto ? " oculto" : "") },
+      h("button", { class: "g-linha-tit", onclick: () => { ir(def.nome, vBloco, p, a, b); destacar(b); } }, icone(def.icone, 16), h("span", {}, tr(b.titulo) || def.nome), h("small", {}, def.nome)),
+      h("button", { class: "btn-icone mini", title: "Subir", onclick: () => mover(-1) }, icone("sobe", 14)),
+      h("button", { class: "btn-icone mini", title: "Descer", onclick: () => mover(1) }, icone("desce", 14)),
+      h("button", { class: "btn-icone mini", title: "Duplicar", onclick: () => { const c = clone(b); c.id = uid(); B.splice(i + 1, 0, c); alterou(); refazer(); } }, icone("copiar", 14)),
+      h("button", { class: "btn-icone mini", title: b.oculto ? "Mostrar" : "Esconder", onclick: () => { b.oculto = !b.oculto; alterou(); refazer(); } }, icone(b.oculto ? "olho" : "x", 14)),
+      h("button", { class: "btn-icone mini perigo", title: "Apagar", onclick: async () => { if (await confirmar(`Apagar o bloco «${tr(b.titulo) || def.nome}»?`, "Apagar")) { B.splice(i, 1); alterou(); refazer(); } } }, icone("lixo", 14))));
+  });
+  el.append(h("button", { class: "btn primario pequeno g-add", onclick: () => escolherBloco(t => { const n = { id: uid(), tipo: t, ...BLOCOS[t].novo() }; B.push(n); alterou(); ir(BLOCOS[t].nome, vBloco, p, a, n); setTimeout(() => destacar(n), 500); }) }, icone("mais", 14), " Acrescentar bloco"));
+}
+function escolherBloco(cb) {
+  const m = modal("Que bloco quer acrescentar?", h("div", { class: "g-blocos" }, Object.entries(BLOCOS).map(([k, d]) => h("button", { class: "g-bloco-op", onclick: () => { m.fechar(); cb(k); } }, icone(d.icone, 22), h("strong", {}, d.nome), h("small", {}, d.desc)))), { largura: 820 });
+}
+function destacar(b) {
+  const el = document.querySelector(`#conteudo [data-id="${CSS.escape(b.id || "")}"]`);
+  if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.classList.add("g-destaque"); setTimeout(() => el.classList.remove("g-destaque"), 1600); }
+}
+function vBloco(el, p, a, b) {
+  const def = BLOCOS[b.tipo];
+  if (!b.id) b.id = uid();
+  el.append(h("div", { class: "g-linha" }, h("button", { class: "btn claro pequeno", onclick: () => destacar(b) }, icone("olho", 14), " Mostrar na página"), h("span", { class: "suave" }, def?.desc || "")));
+  if (!def) { el.append(h("p", {}, "Tipo de bloco desconhecido.")); return; }
+  for (const sp of def.campos) { const x = editor(sp, b, {}); if (x) el.append(x); }
 }
 
-function secFontes(el) {
-  titulo(el, "Fontes de dados", "Data sources", L("Para cada ficha, cole o URL do Feature Service (termina em /FeatureServer). O portal lê sozinho a camada principal e TODAS as tabelas das repetições da ficha. Enquanto uma ficha não tiver URL, o portal mostra dados de demonstração. As camadas têm de estar partilhadas publicamente (de preferência uma vista sem dados pessoais).",
-    "For each form, paste the Feature Service URL (ends in /FeatureServer). The portal reads the main layer and ALL the repeat tables by itself. Until a form has a URL, the portal shows demo data. Layers must be shared publicly (ideally a view without personal data)."));
-  el.append(campo(L("Usar dados de demonstração nas fichas sem URL", "Use demo data for forms without a URL"), W.fontes, "modoDemo", { tipo: "checkbox" }),
-    h("button", { class: "btn", onclick: async () => { await recarregarDados(); toast(L("Dados recarregados.", "Data reloaded."), "ok"); } }, "↻ " + L("Recarregar dados com estas definições", "Reload data with these settings")));
+/* ---------- fontes de dados ---------- */
+function vFontes(el) {
+  const F = S.cfg.dados.fontes;
+  el.append(h("div", { class: "g-caixa" }, h("p", {}, "Cole o endereço do ", h("strong", {}, "Feature Service"), " de cada ficha (termina em ", h("code", {}, "/FeatureServer"), "). Use a camada original da ficha ou uma vista pública sem dados pessoais, partilhada com «Todos». As repetições da ficha são tabelas do mesmo serviço: o portal encontra-as pelo nome, e aqui pode corrigir a associação ou dar um endereço próprio a cada uma.")),
+    editor({ k: "demo", rotulo: "Mostrar dados de demonstração nas fichas ainda sem endereço", tipo: "bool" }, S.cfg.dados, {}),
+    h("div", { class: "g-linha" }, h("button", { class: "btn primario pequeno", onclick: async () => { toast("A recarregar os dados…"); await recarregarDados(); toast("Dados recarregados.", "ok"); refazer(); } }, icone("nuvem", 14), " Recarregar os dados agora")));
   for (const ds of DATASETS) {
-    const c = W.fontes.datasets[ds]; if (!c) continue;
-    c.tabelas = c.tabelas || {};
-    const sc = S.schema[ds];
-    const esperadas = sc ? Object.keys(sc.tables) : ["main"];
-    const res = h("div", { class: "res" });
-    const quadro = h("div", { class: "sub" });
-    const desenharQuadro = (raw, erro) => {
-      quadro.innerHTML = "";
-      const nomesServ = raw ? raw.meta.servico.map(i => i.nome) : [];
-      quadro.append(h("small", {}, L("Tabelas da ficha e onde o portal as encontrou. Só precisa de mexer numa linha se ela aparecer com ✗ (tabela com outro nome ou noutro serviço).",
-        "Form tables and where the portal found them. Only change a row if it shows ✗ (table with another name or in another service).")));
-      const tb = h("table", { class: "tabela mapa-tabelas" }, h("thead", {}, h("tr", {}, h("th", {}, L("Tabela da ficha", "Form table")), h("th", {}, L("Registos", "Records")),
-        h("th", {}, L("Nome no serviço (se for diferente)", "Name in the service (if different)")), h("th", {}, L("Ou URL próprio (outro serviço)", "Or its own URL (another service)")))));
-      const corpo = h("tbody");
-      for (const t of esperadas) {
-        const m = c.tabelas[t] = c.tabelas[t] || {};
-        const n = raw ? (t === "main" ? raw.main.length : (raw.tables[t] ? raw.tables[t].length : null)) : null;
-        const rot = t === "main" ? L("Principal", "Main") + (raw && raw.meta.principal ? ` (${raw.meta.principal.nome})` : "") : (sc.tables[t].label ? `${t} · ${sc.tables[t].label}` : t);
-        const estado = !raw ? "—" : n === null ? h("span", { class: "erro-txt" }, "✗ " + L("não encontrada", "not found")) : h("span", { class: "ok-txt" }, `✓ ${n}`);
-        const sel = t === "main"
-          ? escolha("", c, "camadaPrincipal", [["", L("Automática (camada 0)", "Automatic (layer 0)")], ...(raw ? raw.meta.servico.map(i => [String(i.id), `${i.id} · ${i.nome}`]) : (c.camadaPrincipal !== undefined && c.camadaPrincipal !== "" ? [[String(c.camadaPrincipal), String(c.camadaPrincipal)]] : []))])
-          : h("select", { onchange: e => { m.nome = e.target.value || undefined; if (!m.nome) delete m.nome; marcar(); } },
-              h("option", { value: "" }, L("Automático (mesmo nome)", "Automatic (same name)")),
-              [...new Set([...(nomesServ || []), ...(m.nome ? [m.nome] : [])])].map(x => h("option", { value: x, selected: m.nome === x }, x)));
-        const url = t === "main" ? h("span", { class: "nota" }, "—") : h("input", { type: "text", placeholder: "https://…/FeatureServer/1", value: m.url || "", oninput: e => { m.url = e.target.value.trim() || undefined; if (!m.url) delete m.url; marcar(); } });
-        corpo.append(h("tr", {}, h("td", {}, rot), h("td", {}, estado), h("td", {}, sel), h("td", {}, url)));
-      }
-      tb.append(corpo); quadro.append(tb);
-      if (raw) {
-        const sobra = Object.keys(raw.tables).filter(k => !esperadas.includes(k));
-        if (sobra.length) quadro.append(h("small", {}, L("No serviço mas não na ficha (ignoradas): ", "In the service but not in the form (ignored): ") + sobra.join(", ")));
-      }
-      if (erro) quadro.append(h("p", { class: "erro-txt" }, "✗ " + erro));
-    };
-    const testar = async () => {
-      if (!c.url) { res.textContent = L("Cole primeiro o URL.", "Paste the URL first."); return; }
-      res.textContent = L("A ler o serviço…", "Reading the service…"); res.className = "res";
-      try { const raw = await lerArcGIS(c, ds); res.textContent = "✓ " + L("Ligação a funcionar", "Connection working"); res.className = "res ok"; desenharQuadro(raw); }
-      catch (e) { res.textContent = ""; desenharQuadro(null, e.message); }
-    };
-    desenharQuadro(null);
-    el.append(h("details", { class: "item", open: !c.url && ds !== "poligonos" }, h("summary", {}, h("strong", {}, tr(c.nome, S.lang)), " ", h("span", { class: "tag " + (c.url ? "ok" : "vazio") }, c.url ? t("fonte_ok") : L("dados de demonstração", "demo data"))),
-      h("div", { class: "item-corpo" },
-        ds === "poligonos" ? h("p", { class: "nota" }, L("Tabela criada pelo notebook «Restauração em polígonos de mangal degradado». Cole o URL da tabela publicada (partilhada publicamente).", "Table created by the “Restoration on degraded mangrove polygons” notebook. Paste the URL of the published table (shared publicly).")) : null,
-        ds === "entidades" ? h("p", { class: "nota" }, L("Use uma VISTA pública da ficha de entidades só com os campos da entidade e o estado (sem telefones, e-mails nem nomes dos técnicos).", "Use a public VIEW of the organisations form with only organisation fields and status (no phones, e-mails or staff names).")) : null,
-        bilingue(L("Nome", "Name"), c, "nome"),
-        campo(L("URL do Feature Service", "Feature Service URL"), c, "url", { ajuda: "https://services….arcgis.com/…/arcgis/rest/services/…/FeatureServer" }),
-        h("div", { class: "linha" }, h("button", { class: "btn", onclick: testar }, L("Testar ligação e ver as tabelas", "Test connection and show tables")), res),
-        quadro,
-        campo(L("ID do formulário Survey123 (para o botão Editar na validação)", "Survey123 form item ID (for the Edit button in validation)"), c, "formItemId"),
-        escolha(L("Campo usado no filtro de ano", "Field used for the year filter"), c, "campoAno", datasCampos(ds)),
-        campo(L("Cor no mapa", "Map colour"), c, "cor", { tipo: "color" }),
-        campoLista(L("Campos com o nome da instituição (separados por vírgula)", "Fields with the institution name (comma separated)"), c.camposInstituicao, v => (c.camposInstituicao = v),
-          L("Por omissão: nome_entidade (entidade validada do técnico). Use tabela.campo para tabelas relacionadas.", "Default: nome_entidade (the staff member's validated organisation). Use table.field for related tables.")),
-        campoLista(L("Alternativa para registos antigos sem entidade", "Fallback for older records without an organisation"), c.camposInstituicaoAlternativos, v => (c.camposInstituicaoAlternativos = v)),
-        campo(L("Token ArcGIS (só se a camada não for pública; fica visível no repositório)", "ArcGIS token (only if the layer is not public; visible in the repository)"), c, "token"))));
+    const f = F[ds];
+    const D = S.dados[ds] || {};
+    const resultado = h("div", { class: "g-teste" });
+    const estado = { demo: ["demonstração", "aviso"], arcgis: ["ligado", "ok"], erro: ["erro", "erro"], vazio: ["sem dados", "neutro"] }[D.estado] || ["—", "neutro"];
+    const reps = tabelasDe(ds).filter(t => t !== "main");
+    const cartao = h("details", { class: "g-fonte", open: abertos.has(f) ? true : null, ontoggle: e => e.target.open ? abertos.add(f) : abertos.delete(f) },
+      h("summary", {}, h("strong", {}, nomeDs(ds)), h("span", { class: "pilula " + estado[1] }, estado[0]), h("small", {}, `${(D.tabelas?.main || []).length} registos`)),
+      editor({ k: "nome", rotulo: "Nome no portal", tipo: "texto" }, f, {}),
+      editor({ k: "url", rotulo: "Endereço do Feature Service", tipo: "url", ajuda: "Ex.: https://services.arcgis.com/…/arcgis/rest/services/survey123_…/FeatureServer" }, f, {}),
+      editor({ k: "cor", rotulo: "Cor nos gráficos e mapas", tipo: "cor" }, f, {}),
+      reps.length ? h("div", { class: "g-reps" }, h("h4", {}, `Tabelas relacionadas desta ficha (${reps.length})`),
+        h("table", { class: "g-tab" }, h("thead", {}, h("tr", {}, h("th", {}, "Repetição na ficha"), h("th", {}, "Nome da tabela no serviço"), h("th", {}, "Ou endereço próprio"))),
+          h("tbody", {}, reps.map(r => { const conf = f.tabelas[r] = f.tabelas[r] || {}; return h("tr", {}, h("td", {}, h("strong", {}, r), h("br"), h("small", {}, rotuloTabela(ds, r))),
+            h("td", {}, h("input", { value: conf.nome || "", placeholder: "automático", list: `l-${ds}`, oninput: e => { conf.nome = e.target.value; alterou(); } })),
+            h("td", {}, h("input", { value: conf.url || "", placeholder: "…/FeatureServer/2", oninput: e => { conf.url = e.target.value; alterou(); } }))); })))) : h("p", { class: "suave" }, "Esta ficha não tem repetições."),
+      h("datalist", { id: `l-${ds}` }),
+      h("div", { class: "g-linha" }, h("button", { class: "btn claro pequeno", disabled: !f.url, onclick: async () => {
+        resultado.innerHTML = "A testar…";
+        try {
+          const r = await inspeccionar(ds, f);
+          cartao.querySelector("datalist").replaceChildren(...r.todas.map(x => h("option", { value: x.name })));
+          resultado.innerHTML = "";
+          resultado.append(h("p", { class: "ok" }, icone("check", 14), ` Serviço encontrado: ${r.todas.length} camada(s)/tabela(s).`),
+            h("table", { class: "g-tab" }, h("tbody", {}, [["main", r.mapa.main], ...reps.map(x => [x, r.mapa[x]])].map(([t, m]) => h("tr", {}, h("td", {}, t === "main" ? "Registo principal" : t), h("td", { class: m ? "" : "erro" }, m ? `${m.nome}  →  ${m.url.split("/").slice(-1)[0]}` : "não encontrada"))))),
+            r.faltam.length ? h("p", { class: "erro" }, `Faltam ${r.faltam.length} tabela(s): escreva o nome certo ou o endereço próprio.`) : h("p", { class: "ok" }, "Todas as tabelas foram associadas."));
+        } catch (e) { resultado.innerHTML = ""; resultado.append(h("p", { class: "erro" }, "Erro: " + e.message)); }
+      } }, icone("procurar", 14), " Testar ligação e ver as tabelas")),
+      resultado, D.erro ? h("p", { class: "erro" }, "Último erro: " + D.erro) : null);
+    el.append(cartao);
   }
 }
 
-function secDashboard(el) {
-  const D = W.dashboard;
-  titulo(el, "Dashboard", "Dashboard", L("Cada página tem indicadores (números em destaque) e gráficos. Altere títulos, tipo de gráfico, campos e ordem. As opções avançadas permitem gráficos com várias séries.",
-    "Each page has indicators (headline numbers) and charts. Change titles, chart type, fields and order. Advanced options allow multi-series charts."));
-  el.append(h("div", { class: "sub" }, (D.versao || 1) < 4 ? h("p", {}, h("strong", {}, L("Há uma versão nova do dashboard disponível", "A new dashboard version is available")), " — " + L("página «Entidades e contribuições», sobrevivência e regeneração por espécie, crescimento, sinais de stress, fauna associada e restauração sobre mangal degradado mapeado.", "“Organisations and contributions” page, survival and regeneration by species, growth, stress signs, associated fauna and restoration on mapped degraded mangrove.")) : null,
-    h("button", { class: "btn", onclick: async () => {
-      if (!confirm(L("Substituir as páginas, indicadores e gráficos do dashboard pela versão padrão? As outras definições do portal não mudam.", "Replace the dashboard pages, indicators and charts with the default version? Other portal settings stay the same."))) return;
-      try { const r = await fetch("config/dashboard_padrao.json?v=" + Date.now()); const novo = await r.json();
-        novo.limiarSobrevivencia = D.limiarSobrevivencia ?? novo.limiarSobrevivencia; novo.areaQuadricula_m2 = D.areaQuadricula_m2 ?? novo.areaQuadricula_m2;
-        W.dashboard = novo; marcar(); renderGestao($("#app")); toast(L("Dashboard padrão aplicado. Clique em Guardar e publicar.", "Default dashboard applied. Click Save and publish."), "ok", 6000); }
-      catch (e) { toast(e.message, "erro"); }
-    } }, "↺ " + L("Aplicar o dashboard padrão (versão mais recente)", "Apply the default dashboard (latest version)"))));
-  el.append(h("div", { class: "duas" },
-    campo(L("Limiar de sobrevivência para “em recuperação” (%)", "Survival threshold for “recovering” (%)"), D, "limiarSobrevivencia", { tipo: "number" }),
-    campo(L("Área de cada quadrícula do levantamento (m²)", "Survey plot area (m²)"), D, "areaQuadricula_m2", { tipo: "number" })));
-  el.append(h("h4", {}, L("Páginas", "Pages")));
-  el.append(editorLista(D.paginas, () => ({ id: "pagina-" + (D.paginas.length + 1), titulo: { pt: L("Nova página", "New page"), en: "New page" }, kpis: [], graficos: [] }),
-    (p, c) => {
-      c.append(bilingue(L("Título da página", "Page title"), p, "titulo"), bilingue(L("Descrição (aparece no cabeçalho da página)", "Description (shown in the page header)"), p, "descricao", { area: true, rows: 2 }),
-        h("div", { class: "duas" }, campo(L("Identificador (sem espaços, aparece no endereço)", "Identifier (no spaces, used in the address)"), p, "id"), escolha(L("Ícone", "Icon"), p, "icone", ICONES_OPS())),
-        escolha(L("Imagem de fundo do cabeçalho", "Header background image"), p, "imagem", [["", L("Automática (pelo tema da página)", "Automatic (by page topic)")], ["hero", L("Principal", "Main")], ["mangal", L("Mangal", "Mangroves")], ["ervas", L("Ervas marinhas", "Seagrasses")], ["nenhuma", L("Sem imagem", "No image")]]));
-      c.append(h("h4", {}, L("Indicadores", "Indicators")), editorLista(p.kpis = p.kpis || [], () => ({ id: "k" + Date.now(), titulo: { pt: L("Novo indicador", "New indicator"), en: "" }, dataset: "restauracao", tabela: "main", medida: "contagem" }), editarKPI, k => tr(k.titulo, S.lang)));
-      c.append(h("h4", {}, L("Gráficos", "Charts")), editorLista(p.graficos = p.graficos || [], () => ({ id: "g" + Date.now(), titulo: { pt: L("Novo gráfico", "New chart"), en: "" }, tipo: "barrash", dataset: "restauracao", tabela: "main", dimensao: "_provincia", medida: "contagem", largura: "1/3" }), editarGrafico, g => `${tr(g.titulo, S.lang)} · ${g.tipo}`));
-    }, p => tr(p.titulo, S.lang)));
-}
-
-function editarKPI(k, c) {
-  const redesenhar = () => { c.innerHTML = ""; editarKPI(k, c); };
-  k.filtro = k.filtro || null;
-  c.append(bilingue(L("Título", "Title"), k, "titulo"), bilingue(L("Nota por baixo", "Note below"), k, "subtitulo"),
-    h("div", { class: "tres" }, escolha(L("Ficha", "Form"), k, "dataset", dsOps(), { depois: redesenhar }), escolha(L("Tabela", "Table"), k, "tabela", tabOps(k.dataset), { depois: redesenhar }),
-      escolha(L("Cálculo", "Calculation"), k, "medida", MEDIDAS(), { depois: redesenhar })),
-    k.medida === "especial" ? escolha(L("Indicador especial", "Special indicator"), k, "especial", [["lev_densidade", L("Densidade de árvores vivas (árv./ha)", "Live tree density (trees/ha)")], ["lev_area_basal", L("Área basal (m²/ha)", "Basal area (m²/ha)")]])
-      : h("div", { class: "duas" }, escolha(L("Campo", "Field"), k, "campo", campoOps(k.dataset, k.tabela)), k.medida === "razao" ? escolha(L("Campo 2 (divisor)", "Field 2 (divisor)"), k, "campo2", campoOps(k.dataset, k.tabela)) : h("span")),
-    h("div", { class: "tres" }, escolha(L("Formato", "Format"), k, "formato", [["", L("Número", "Number")], ["pct", "%"]]), campo(L("Casas decimais", "Decimals"), k, "decimais", { tipo: "number" }),
-      campo(L("Unidade depois do número (ex.: ha)", "Unit after the number (e.g. ha)"), k, "sufixo")),
-    h("div", { class: "tres" }, escolha(L("Ícone", "Icon"), k, "icone", ICONES_OPS()),
-      campo(L("Números grandes abreviados (ex.: 36,8 M)", "Abbreviate large numbers (e.g. 36.8 M)"), k, "compacto", { tipo: "checkbox" }),
-      campo(L("Esconder a mini-tendência por ano", "Hide the yearly mini-trend"), { get v() { return k.tendencia === false; }, set v(x) { k.tendencia = x ? false : undefined; } }, "v", { tipo: "checkbox" })),
-    editorFiltro(k));
-}
-
-function editorFiltro(obj) {
-  const f = obj.filtro || { campo: "", valores: [], nao: false };
-  const box = h("div", { class: "sub" }, h("small", {}, L("Filtro (opcional): contar só os registos em que o campo tem estes valores (códigos separados por vírgula).", "Filter (optional): count only records where the field has these values (comma-separated codes).")));
-  const aplicar = () => { obj.filtro = f.campo ? f : undefined; if (!obj.filtro) delete obj.filtro; marcar(); };
-  const sel = h("select", { onchange: e => { f.campo = e.target.value; aplicar(); } }, campoOps(obj.dataset, obj.tabela).map(([v, l]) => h("option", { value: v, selected: f.campo === v }, l)));
-  const vals = h("input", { type: "text", value: (f.valores || []).join(", "), oninput: e => { f.valores = e.target.value.split(",").map(s => s.trim()).filter(Boolean); aplicar(); } });
-  const nao = h("input", { type: "checkbox", checked: !!f.nao, onchange: e => { f.nao = e.target.checked; aplicar(); } });
-  box.append(h("div", { class: "tres" }, h("label", { class: "campo" }, h("span", {}, L("Campo", "Field")), sel), h("label", { class: "campo" }, h("span", {}, L("Valores", "Values")), vals),
-    h("label", { class: "campo chk" }, nao, " ", L("Excluir estes valores", "Exclude these values"))));
-  return box;
-}
-
-function editarGrafico(g, c) {
-  const redesenhar = () => { c.innerHTML = ""; editarGrafico(g, c); };
-  const simples = !["mapa", "tabela", "cobertura", "texto", "gauge", "imagem"].includes(g.tipo);
-  c.append(bilingue(L("Título", "Title"), g, "titulo"), bilingue(L("Subtítulo", "Subtitle"), g, "subtitulo"),
-    h("div", { class: "tres" }, escolha(L("Tipo", "Type"), g, "tipo", TIPOS(), { depois: redesenhar }), escolha(L("Largura", "Width"), g, "largura", LARGURAS), campo(L("Altura (px, opcional)", "Height (px, optional)"), g, "altura", { tipo: "number" })),
-    h("div", { class: "duas" }, escolha(L("Ficha", "Form"), g, "dataset", dsOps(), { depois: redesenhar }), escolha(L("Tabela", "Table"), g, "tabela", tabOps(g.dataset), { depois: redesenhar })));
-  if (simples) {
-    c.append(
-      h("div", { class: "duas" }, Array.isArray(g.dimensao) ? h("p", { class: "nota" }, L("Categorias: vários campos (editar em Avançado).", "Categories: several fields (edit in Advanced)."))
-        : escolha(L("Categorias (eixo / fatias)", "Categories (axis / slices)"), g, "dimensao", campoOps(g.dataset, g.tabela)),
-        escolha(L("Dividir as barras por (opcional)", "Split bars by (optional)"), g, "serieDimensao", campoOps(g.dataset, g.tabela))),
-      h("div", { class: "tres" }, escolha(L("Cálculo", "Calculation"), g, "medida", MEDIDAS().filter(m => m[0] !== "especial" && m[0] !== "percentagem"), { depois: redesenhar }),
-        escolha(L("Campo", "Field"), g, "campo", campoOps(g.dataset, g.tabela)), g.medida === "razao" ? escolha(L("Campo 2 (divisor)", "Field 2 (divisor)"), g, "campo2", campoOps(g.dataset, g.tabela)) : h("span")),
-      h("div", { class: "tres" }, escolha(L("Ordem", "Order"), g, "ordem", ORDENS()), campo(L("Máximo de categorias", "Max categories"), g, "limite", { tipo: "number" }),
-        escolha(L("Formato", "Format"), g, "formato", [["", L("Número", "Number")], ["pct", "%"]])),
-      h("div", { class: "tres" }, campo(L("Mostrar como % do total", "Show as % of total"), g, "comoPercentagem", { tipo: "checkbox" }),
-        campo(L("Valores acumulados (linha/área)", "Cumulative values (line/area)"), g, "acumulado", { tipo: "checkbox" }),
-        campo(L("Cor (uma só série)", "Colour (single series)"), g, "cor", { tipo: "color" })),
-      editorFiltro(g));
+function vPrivacidade(el) {
+  const extra = S.cfg.dados.privados;
+  el.append(h("p", { class: "suave" }, "Campos marcados nunca aparecem nas tabelas, nos mapas nem nos descarregamentos. Os campos pessoais dos técnicos e os campos internos já estão sempre excluídos (marcados a cinzento)."));
+  const fixos = new Set([...privados()].filter(x => !extra.includes(x)));
+  for (const ds of DATASETS) {
+    const lista = tabelasDe(ds).flatMap(t => camposDe(ds, t).map(c => ({ ...c, t })));
+    el.append(h("details", { class: "g-fonte" }, h("summary", {}, h("strong", {}, nomeDs(ds)), h("small", {}, `${lista.length} campos`)),
+      h("div", { class: "g-multi coluna" }, lista.map(c => { const k = c.nome.toLowerCase(), fixo = fixos.has(k);
+        return h("label", { class: fixo ? "fixo" : "" }, h("input", { type: "checkbox", disabled: fixo, checked: fixo || extra.includes(k), onchange: e => { const s = new Set(S.cfg.dados.privados); e.target.checked ? s.add(k) : s.delete(k); S.cfg.dados.privados = [...s]; alterou(); } }), `${c.rotulo.slice(0, 70)} `, h("code", {}, c.nome), c.t !== "main" ? h("small", {}, ` (${c.t})`) : null); }))));
   }
-  if (g.tipo === "gauge") c.append(
-    h("div", { class: "tres" }, escolha(L("Cálculo", "Calculation"), g, "medida", MEDIDAS().filter(m => m[0] !== "percentagem_registos"), { depois: redesenhar }),
-      escolha(L("Campo", "Field"), g, "campo", campoOps(g.dataset, g.tabela)), escolha(L("Campo 2 (divisor)", "Field 2 (divisor)"), g, "campo2", campoOps(g.dataset, g.tabela))),
-    h("div", { class: "tres" }, campo(L("Valor máximo do medidor", "Gauge maximum"), g, "max", { tipo: "number" }), escolha(L("Formato", "Format"), g, "formato", [["", L("Número", "Number")], ["pct", "%"]]),
-      campo(L("Marcar o limiar de sobrevivência", "Show the survival threshold"), g, "usarLimiar", { tipo: "checkbox" })),
-    editorFiltro(g));
-  if (g.tipo === "mapa") c.append(h("div", { class: "checks" }, DATASETS.map(d => h("label", { class: "check" }, h("input", { type: "checkbox", checked: (g.camadas || []).includes(d),
-    onchange: e => { g.camadas = (g.camadas || []).filter(x => x !== d); if (e.target.checked) g.camadas.push(d); marcar(); } }), " " + tr(W.fontes.datasets[d].nome, S.lang)))));
-  if (g.tipo === "tabela") c.append(campoLista(L("Colunas (campos separados por vírgula)", "Columns (comma-separated fields)"), g.colunas, v => (g.colunas = v),
-    L("Campos disponíveis: ", "Available fields: ") + campoOps(g.dataset, g.tabela, false).map(o => o[0]).join(", ")));
-  if (g.tipo === "texto") c.append(bilingue(L("Texto", "Text"), g, "texto", { area: true, rows: 8 }), inserirImagem(g, "texto"));
-  if (g.tipo === "imagem") c.append(carregar(L("Imagem", "Image"), g, "imagem", "assets/img", { accept: "image/*", imagem: true }),
-    bilingue(L("Legenda (opcional)", "Caption (optional)"), g, "legenda"), campo(L("Ligação ao clicar (opcional)", "Link on click (optional)"), g, "ligacao"));
-  // Avançado: JSON do gráfico
-  const ta = h("textarea", { rows: 10, class: "mono" }, JSON.stringify(g, null, 1));
-  const msg = h("small", {});
-  c.append(h("details", { class: "sub" }, h("summary", {}, L("Avançado (JSON)", "Advanced (JSON)")), ta, h("div", { class: "linha" },
-    h("button", { class: "btn", onclick: () => { try { const o = JSON.parse(ta.value); Object.keys(g).forEach(k => delete g[k]); Object.assign(g, o); marcar(); redesenhar(); } catch (e) { msg.textContent = "JSON: " + e.message; } } }, L("Aplicar JSON", "Apply JSON")), msg)));
 }
 
-function secTecnica(el) {
-  titulo(el, "Área técnica: painéis embebidos", "Technical area: embedded panels", L("Cada painel aparece como uma sub-aba da Área técnica, antes da Validação de dados. Cole a ligação da aplicação ArcGIS Experience (ou de um ArcGIS Dashboard). A aplicação tem de estar partilhada com quem a vai ver; se não for pública, a pessoa terá de entrar com a conta ArcGIS dentro do painel.",
-    "Each panel appears as a sub-tab of the Technical area, before Data validation. Paste the ArcGIS Experience app link (or an ArcGIS Dashboard). The app must be shared with its viewers; if it is not public, they will need to sign in to ArcGIS inside the panel."));
-  W.tecnica = W.tecnica || {}; W.tecnica.paineis = W.tecnica.paineis || [];
-  el.append(editorLista(W.tecnica.paineis, () => ({ titulo: { pt: L("Painel técnico", "Technical panel"), en: "Technical panel" }, url: "", altura: 800, descricao: { pt: "", en: "" } }),
-    (p, c) => c.append(bilingue(L("Nome da sub-aba", "Sub-tab name"), p, "titulo"),
-      campo(L("Ligação (URL) da aplicação", "App link (URL)"), p, "url", { ajuda: "https://experience.arcgis.com/experience/…" }),
-      campo(L("Altura (px)", "Height (px)"), p, "altura", { tipo: "number" }),
-      bilingue(L("Nota por cima do painel (opcional)", "Note above the panel (optional)"), p, "descricao")), p => tr(p.titulo, S.lang)));
+function vFicheiros(el) {
+  const pend = Object.entries(S.pendentes);
+  el.append(h("div", { class: "g-linha" },
+    h("button", { class: "btn primario pequeno", onclick: async () => { const c = await carregarFicheiro("image/*", "assets/uploads"); if (c) refazer(); } }, icone("imagem", 14), " Carregar imagem"),
+    h("button", { class: "btn primario pequeno", onclick: async () => { const c = await carregarFicheiro("*/*", "docs/uploads"); if (c) refazer(); } }, icone("doc", 14), " Carregar documento")),
+    h("p", { class: "suave" }, "Ficheiros carregados ficam por publicar até carregar em Publicar. Copie o endereço para o usar num bloco."),
+    h("h3", { class: "g-sec" }, `Por publicar (${pend.length})`),
+    pend.length ? h("div", {}, pend.map(([k, f]) => h("div", { class: "g-linha-item" }, /\.(jpe?g|png|webp|gif|svg)$/i.test(k) ? h("img", { class: "g-mini", src: f.url, alt: "" }) : icone("doc", 18),
+      h("span", { class: "g-linha-tit" }, h("span", {}, f.nome), h("small", {}, `${k} · ${(f.bytes / 1024).toFixed(0)} KB`)),
+      h("button", { class: "btn-icone mini", title: "Copiar endereço", onclick: () => { navigator.clipboard?.writeText(k); toast("Endereço copiado: " + k); } }, icone("copiar", 14)),
+      h("button", { class: "btn-icone mini perigo", title: "Retirar", onclick: () => { delete S.pendentes[k]; actualizarEstado(); refazer(); } }, icone("lixo", 14))))) : h("p", { class: "suave" }, "Nenhum."));
+  const pub = h("div", {}, GH.ligado() ? "A ler o repositório…" : "Ligue o GitHub para ver os ficheiros já publicados.");
+  el.append(h("h3", { class: "g-sec" }, "Já publicados"), pub);
+  if (GH.ligado()) GH.arvore().then(t => {
+    const fs = t.ficheiros.filter(f => /^(assets\/(uploads|img)|docs)\//.test(f.path));
+    pub.innerHTML = ""; if (!fs.length) pub.append(h("p", { class: "suave" }, "Nenhum."));
+    fs.forEach(f => pub.append(h("div", { class: "g-linha-item" }, /\.(jpe?g|png|webp|gif|svg)$/i.test(f.path) ? h("img", { class: "g-mini", src: f.path, alt: "" }) : icone("doc", 18),
+      h("span", { class: "g-linha-tit" }, h("span", {}, f.path.split("/").pop()), h("small", {}, `${f.path} · ${((f.size || 0) / 1024).toFixed(0)} KB`)),
+      h("button", { class: "btn-icone mini", title: "Copiar endereço", onclick: () => { navigator.clipboard?.writeText(f.path); toast("Endereço copiado: " + f.path); } }, icone("copiar", 14)))));
+  }).catch(e => { pub.textContent = "Erro: " + e.message; });
 }
 
-function secValidacao(el) {
-  const V = W.validacao;
-  titulo(el, "Validação de dados", "Data validation", L("Regras usadas na Área técnica › Validação de dados.", "Rules used in Technical area › Data validation."));
-  const nomes = { obrigatorios: L("Campos obrigatórios", "Required fields"), geometria: L("Localização (existe e está dentro de Moçambique)", "Location (exists and is inside Mozambique)"),
-    datas: L("Datas plausíveis", "Plausible dates"), limites: L("Valores dentro dos limites", "Values within limits"), duplicados: L("Possíveis duplicados", "Possible duplicates"),
-    ligacoes: L("Ligações entre fichas", "Links between forms"), siglas: L("Instituições escritas em sigla", "Institutions written as acronyms"), consistencia: L("Plantas vivas ≤ plantadas", "Live plants ≤ planted"),
-    sem_tecnico: L("Registos sem código de técnico (registos antigos)", "Records without a staff code (older records)"),
-    tecnico_inactivo: L("Código de técnico não validado ou suspenso", "Staff code not validated or suspended"),
-    entidade_pendente: L("Entidades à espera de validação", "Organisations awaiting validation") };
-  el.append(h("div", { class: "checks" }, Object.keys(nomes).map(k => campo(nomes[k], V.regras, k, { tipo: "checkbox" }))));
-  el.append(campo(L("Avisar sobre entidades pendentes há mais de (dias)", "Warn about organisations pending for more than (days)"), V, "diasPendente", { tipo: "number" }));
-  const bb = { a: V.bbox[0], b: V.bbox[1], c: V.bbox[2], d: V.bbox[3] };
-  const upd = () => { V.bbox = [bb.a, bb.b, bb.c, bb.d].map(Number); };
-  el.append(h("h4", {}, L("Rectângulo de Moçambique (graus)", "Mozambique bounding box (degrees)")),
-    h("div", { class: "tres" }, campo(L("Longitude mín.", "Min longitude"), bb, "a", { tipo: "number", step: "0.01", depois: upd }), campo(L("Latitude mín.", "Min latitude"), bb, "b", { tipo: "number", step: "0.01", depois: upd }),
-      campo(L("Longitude máx.", "Max longitude"), bb, "c", { tipo: "number", step: "0.01", depois: upd }), campo(L("Latitude máx.", "Max latitude"), bb, "d", { tipo: "number", step: "0.01", depois: upd })));
-  el.append(h("h4", {}, L("Limites de valores", "Value limits")), editorLista(V.limites, () => ({ dataset: "restauracao", tabela: "main", campo: "", min: 0, max: 100 }),
-    (x, c) => { const red = () => { c.innerHTML = ""; c.append(...corpo()); }; const corpo = () => [h("div", { class: "tres" }, escolha(L("Ficha", "Form"), x, "dataset", dsOps(), { depois: red }), escolha(L("Tabela", "Table"), x, "tabela", tabOps(x.dataset), { depois: red }), escolha(L("Campo", "Field"), x, "campo", campoOps(x.dataset, x.tabela))),
-      h("div", { class: "duas" }, campo("Mín.", x, "min", { tipo: "number", step: "any" }), campo("Máx.", x, "max", { tipo: "number", step: "any" }))]; c.append(...corpo()); },
-    x => `${tr(W.fontes.datasets[x.dataset].nome, S.lang)} · ${x.campo ? rotuloCampo(x.dataset, x.tabela, x.campo) : "—"} (${x.min ?? "–"} a ${x.max ?? "–"})`));
+/* ---------- GitHub e publicação ---------- */
+function vGitHub(el) {
+  const g = S.cfg.github, r = GH.repo();
+  const res = h("div", { class: "g-teste" });
+  const tok = h("input", { type: "password", value: GH.token(), placeholder: "github_pat_…", autocomplete: "off" });
+  el.append(h("div", { class: "g-caixa" }, h("p", {}, "Para publicar, a Gestão grava os ficheiros no repositório do site no GitHub. Precisa de um ", h("strong", {}, "token de acesso"), " (fine-grained) só para este repositório, com permissão ", h("strong", {}, "Contents: Read and write"), "."),
+    h("p", {}, "O token fica só nesta janela do navegador: não é gravado no site nem no rascunho, e desaparece ao fechar o separador."),
+    h("a", { href: "https://github.com/settings/personal-access-tokens/new", target: "_blank", rel: "noopener" }, "Criar um token no GitHub ", icone("externo", 12))),
+    grupo("Dono do repositório (utilizador ou organização)", h("input", { value: g.owner || "", placeholder: r.owner || "", oninput: e => { g.owner = e.target.value.trim(); alterou(); } })),
+    grupo("Nome do repositório", h("input", { value: g.repo || "", placeholder: r.repo || "", oninput: e => { g.repo = e.target.value.trim(); alterou(); } })),
+    grupo("Ramo", h("input", { value: g.branch || "main", oninput: e => { g.branch = e.target.value.trim() || "main"; alterou(); } })),
+    grupo("Token (só nesta sessão)", tok),
+    h("div", { class: "g-linha" },
+      h("button", { class: "btn primario pequeno", onclick: async () => { GH.definirToken(tok.value); res.textContent = "A testar…"; try { const t = await GH.testar(); res.innerHTML = ""; res.append(h("p", { class: t.escrita ? "ok" : "erro" }, t.escrita ? `Ligado a ${t.nome}, com permissão de escrita.` : `Ligado a ${t.nome}, mas sem permissão de escrita.`)); } catch (e) { res.innerHTML = ""; res.append(h("p", { class: "erro" }, e.message)); } } }, icone("ligacao", 14), " Guardar e testar"),
+      h("button", { class: "btn claro pequeno", onclick: () => { GH.definirToken(""); tok.value = ""; res.textContent = "Token removido desta sessão."; } }, "Esquecer o token")),
+    res);
+}
+function vPublicar(el) {
+  const pend = Object.entries(S.pendentes);
+  const msg = h("input", { value: `Actualização do portal (${new Date().toLocaleString("pt-PT")})` });
+  const res = h("div", { class: "g-teste" });
+  el.append(h("p", {}, S.rascunho ? "Vai gravar no GitHub a configuração actual (textos, páginas, gráficos, ligações) e os ficheiros carregados." : "Não há alterações por publicar."),
+    h("ul", { class: "g-lista-simples" }, h("li", {}, h("code", {}, "config/portal.json")), h("li", {}, h("code", {}, "config/portal.js")), pend.map(([k]) => h("li", {}, h("code", {}, k)))),
+    grupo("Descrição da alteração", msg),
+    GH.ligado() ? null : h("div", { class: "g-caixa aviso" }, h("p", {}, "Ainda não há ligação ao GitHub. "), h("button", { class: "btn claro pequeno", onclick: () => ir("Ligação ao GitHub", vGitHub) }, "Ligar ao GitHub")),
+    h("div", { class: "g-linha" },
+      h("button", { class: "btn primario", disabled: !GH.ligado(), onclick: async e => {
+        e.target.disabled = true; res.textContent = "A publicar…";
+        try {
+          const cfg = clone(S.cfg);
+          const files = [{ caminho: "config/portal.json", base64: GH.b64DeTexto(JSON.stringify(cfg, null, 1)) },
+            { caminho: "config/portal.js", base64: GH.b64DeTexto(`window.PORTAL_CONFIG=${JSON.stringify(cfg)};\n`) },
+            ...pend.map(([k, f]) => ({ caminho: k, base64: f.base64 }))];
+          const sha = await GH.commit(files, msg.value || "Actualização do portal");
+          S.pendentes = {}; marcarPublicado(); actualizarEstado(); desenharMoldura();
+          res.innerHTML = ""; res.append(h("p", { class: "ok" }, `Publicado (${sha.slice(0, 7)}). O GitHub Pages actualiza o site em 1 a 2 minutos.`));
+        } catch (err) { res.innerHTML = ""; res.append(h("p", { class: "erro" }, err.message)); e.target.disabled = false; }
+      } }, icone("nuvem", 16), " Publicar"),
+      h("button", { class: "btn claro", onclick: () => download(`portal_${hoje()}.json`, JSON.stringify(S.cfg, null, 1), "application/json") }, icone("baixar", 16), " Descarregar a configuração")),
+    res);
 }
 
-function secEntidade(el) {
-  W.areaEntidade = W.areaEntidade || {};
-  const A = W.areaEntidade, act = () => renderShell();
-  titulo(el, "Os meus dados (entidades)", "My data (organisations)", L("Aba onde cada entidade vê e descarrega só os seus registos, depois de escrever o código (da entidade ou de um técnico) e o nome da entidade. A aba abre sempre vazia.",
-    "Tab where each organisation sees and downloads only its own records, after typing the code (organisation or staff) and the organisation name. The tab always opens empty."));
-  el.append(campo(L("Mostrar a aba no menu do site", "Show the tab in the site menu"), A, "activo", { tipo: "checkbox", depois: act }),
-    bilingue(L("Nome da aba e título", "Tab name and title"), A, "titulo", { depois: act }),
-    bilingue(L("Texto de introdução", "Introduction text"), A, "intro", { area: true, rows: 4 }),
-    bilingue(L("Nota no fim da caixa", "Note below the form"), A, "nota", { area: true, rows: 3 }),
-    h("p", { class: "nota" }, L("Só entram entidades com estado «validado». Um código de técnico só funciona se o técnico estiver «validado» (suspensos não entram). Aparecem os registos das 6 fichas cujo código de entidade é o desta entidade; registos antigos sem código de técnico não aparecem.",
-      "Only organisations with status “validated” can enter. A staff code only works if the staff member is “validated” (suspended ones cannot). Records from the 6 forms whose organisation code matches are shown; older records without a staff code are not.")));
+/* ---------- cópia de segurança ---------- */
+const NUCLEO = ["index.html", "README.md", "404.html", ".nojekyll", "assets/css/app.css", "assets/js/portal.js", "assets/vendor/jszip.min.js", "assets/vendor/marked.min.js", "assets/vendor/purify.min.js", "config/portal.js", "data/schema.js", "tools/construir.mjs", "assets/js/app.js", "assets/js/estado.js", "assets/js/dados.js", "assets/js/demo.js", "assets/js/graficos.js", "assets/js/blocos.js", "assets/js/relatorios.js", "assets/js/gestao.js", "assets/js/github.js", "assets/js/util.js", "assets/js/auto.js", "assets/img/logo.svg", "assets/img/inom.png", "assets/img/likhulu.png", "assets/js/i18n.js", "assets/js/logo_inom.js", "tools/traducoes_en.py", "tools/rotulos_en.json", "data/schema.json", "tools/extrair_esquema.py", "tools/gerar_config.mjs"];
+function referenciados(cfg) {
+  const s = new Set(); const v = x => { if (typeof x === "string" && /^(assets|docs)\/[^\s"']+\.[a-z0-9]{2,5}$/i.test(x)) s.add(x); else if (x && typeof x === "object") Object.values(x).forEach(v); };
+  v(cfg); JSON.stringify(cfg).replace(/\]\(((?:assets|docs)\/[^)\s]+)\)/g, (m, p) => s.add(p)); return [...s];
 }
-
-function secAcesso(el) {
-  titulo(el, "Privacidade e acesso", "Privacy and access");
-  const ex = { v: (W.privacidade.camposExcluidos || []).join(", ") };
-  el.append(campo(L("Campos nunca incluídos nos descarregamentos (separados por vírgula)", "Fields never included in downloads (comma separated)"), ex, "v", { area: true,
-    depois: () => { W.privacidade.camposExcluidos = ex.v.split(",").map(s => s.trim()).filter(Boolean); } }),
-    campo(L("Área técnica só para quem entra com token do GitHub", "Technical area only for users signed in with a GitHub token"), W.acesso, "tecnicaRequerLogin", { tipo: "checkbox" }),
-    h("p", { class: "nota" }, L("Atenção: o portal é um site estático. Esconder a Área técnica não protege os dados; os dados ficam protegidos pela partilha das camadas no ArcGIS Online.",
-      "Note: the portal is a static site. Hiding the Technical area does not protect the data; data is protected by how layers are shared in ArcGIS Online.")),
-    h("h4", {}, L("Repositório GitHub (opcional, detectado automaticamente)", "GitHub repository (optional, auto-detected)")),
-    h("div", { class: "tres" }, campo(t("login_owner"), W.github, "owner"), campo(t("login_repo"), W.github, "repo"), campo(t("login_branch"), W.github, "branch")));
+function vBackup(el) {
+  const res = h("div", { class: "g-teste" });
+  const incDados = h("input", { type: "checkbox", checked: true });
+  el.append(
+    h("div", { class: "g-caixa" }, h("strong", {}, "Backup completo"), h("p", {}, "Um ficheiro ZIP com tudo o que o portal tem: o código, a configuração (incluindo o rascunho actual), as imagens, os documentos e as fichas. Com a ligação ao GitHub, inclui todos os ficheiros do repositório."),
+      h("label", { class: "g-bool" }, incDados, h("span", {}, "Incluir também os dados actuais das fichas (JSON)")),
+      h("button", { class: "btn primario", onclick: () => backup(res, incDados.checked) }, icone("baixar", 16), " Descarregar o backup completo")),
+    h("div", { class: "g-caixa" }, h("strong", {}, "Restaurar"), h("p", {}, "Escolha um backup (.zip) ou uma configuração (.json). A configuração passa a rascunho e os ficheiros ficam por publicar: reveja e carregue em Publicar."),
+      h("button", { class: "btn contorno", onclick: () => restaurar(res) }, icone("nuvem", 16), " Restaurar a partir de um ficheiro")),
+    h("div", { class: "g-caixa" }, h("strong", {}, "Só a configuração"), h("p", {}, "Textos, páginas, gráficos, ligações e cores num único ficheiro JSON."),
+      h("button", { class: "btn claro", onclick: () => download(`portal_config_${hoje()}.json`, JSON.stringify(S.cfg, null, 1), "application/json") }, icone("baixar", 16), " Descarregar a configuração")),
+    res);
 }
-
-function secBackup(el) {
-  titulo(el, "Cópia de segurança", "Backup", L("Guarde uma cópia da configuração antes de grandes alterações. Pode repô-la mais tarde.", "Keep a copy of the configuration before big changes. You can restore it later."));
-  const inp = h("input", { type: "file", accept: ".json", style: "display:none", onchange: async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try { const o = JSON.parse(await f.text()); if (!o.portal || !o.dashboard) throw new Error(L("Ficheiro não é uma configuração do portal", "Not a portal configuration file")); W = completarConfig(o); S.cfg = W; marcar(); renderShell(); toast(L("Configuração carregada. Clique em Guardar e publicar.", "Configuration loaded. Click Save and publish."), "ok"); }
-    catch (err) { toast(err.message, "erro"); }
+async function backup(res, incDados) {
+  if (!window.JSZip) return toast("A biblioteca ZIP não carregou.", "erro");
+  const zip = new window.JSZip(); const log = [];
+  res.textContent = "A juntar os ficheiros…";
+  try {
+    if (GH.ligado()) {
+      const t = await GH.arvore();
+      let i = 0;
+      for (const f of t.ficheiros) { res.textContent = `A copiar do GitHub ${++i}/${t.ficheiros.length}: ${f.path}`; zip.file(f.path, await GH.blob(f.sha), { base64: true }); }
+      log.push(`Origem: GitHub ${GH.repo().owner}/${GH.repo().repo} (${GH.repo().branch}), commit ${t.commit.slice(0, 7)}, ${t.ficheiros.length} ficheiros.`);
+    } else {
+      const lista = [...new Set([...NUCLEO, "config/portal.json", ...referenciados(S.publicado), ...referenciados(S.cfg)])].filter(p => !S.pendentes[p]);
+      let i = 0, falhas = [];
+      for (const p of lista) {
+        res.textContent = `A copiar do site ${++i}/${lista.length}: ${p}`;
+        try { const r = await fetch(p, { cache: "no-store" }); if (!r.ok) throw 0; zip.file(p, await r.arrayBuffer()); } catch { falhas.push(p); }
+      }
+      log.push(`Origem: site publicado (${location.origin}${location.pathname}). ${lista.length - falhas.length} ficheiros.` + (falhas.length ? ` Não encontrados: ${falhas.join(", ")}` : ""));
+    }
+    for (const [k, f] of Object.entries(S.pendentes)) zip.file(k, f.base64, { base64: true });
+    if (S.rascunho) { zip.file("config/portal.json", JSON.stringify(S.cfg, null, 1)); log.push("config/portal.json = rascunho actual (não publicado)."); }
+    if (incDados) {
+      const d = {}; for (const ds of DATASETS) { const D = S.dados[ds]; if (!D) continue; d[ds] = { estado: D.estado, tabelas: Object.fromEntries(Object.entries(D.tabelas).map(([t, rs]) => [t, rs.map(r => ({ atributos: r.a, geometria: r.g || null }))])) }; }
+      zip.file("backup_dados/dados_fichas.json", JSON.stringify(d)); log.push("backup_dados/dados_fichas.json: dados das fichas no momento do backup" + (Object.values(S.dados).some(x => x.estado === "demo") ? " (contém dados de demonstração)." : "."));
+    }
+    zip.file("BACKUP_LEIA-ME.txt", `Backup do portal «${tr(S.cfg.site.nome)}»\nCriado em ${new Date().toLocaleString("pt-PT")}\n\n${log.join("\n")}\n\nPara restaurar: Gestão › Cópia de segurança › Restaurar, ou copie estes ficheiros para o repositório do site.\n`);
+    res.textContent = "A comprimir…";
+    download(`backup_portal_${hoje()}.zip`, await zip.generateAsync({ type: "blob", compression: "DEFLATE" }));
+    res.innerHTML = ""; res.append(h("p", { class: "ok" }, "Backup descarregado. " + log[0]));
+  } catch (e) { res.innerHTML = ""; res.append(h("p", { class: "erro" }, "Erro no backup: " + e.message)); }
+}
+function restaurar(res) {
+  const inp = h("input", { type: "file", accept: ".zip,.json", style: { display: "none" }, onchange: async () => {
+    const f = inp.files[0]; inp.remove(); if (!f) return;
+    try {
+      if (/\.json$/i.test(f.name)) {
+        const cfg = JSON.parse(await lerFicheiro(f, "texto"));
+        if (!cfg.paginas || !cfg.site) throw new Error("este JSON não é uma configuração do portal");
+        S.cfg = completar(cfg); alterou({ estrutura: true }); res.innerHTML = ""; res.append(h("p", { class: "ok" }, "Configuração restaurada como rascunho. Reveja e publique."));
+        return;
+      }
+      const zip = await window.JSZip.loadAsync(await lerFicheiro(f, "buffer"));
+      const cfgF = zip.file("config/portal.json"); if (!cfgF) throw new Error("o ZIP não tem config/portal.json");
+      S.cfg = completar(JSON.parse(await cfgF.async("string")));
+      let n = 0;
+      const outros = Object.values(zip.files).filter(z => !z.dir && /^(assets\/(uploads|img)|docs)\//.test(z.name));
+      for (const z of outros) { const b64 = await z.async("base64"); const blob = await z.async("blob"); S.pendentes[z.name] = { base64: b64, url: URL.createObjectURL(blob), nome: z.name.split("/").pop(), bytes: blob.size }; n++; }
+      alterou({ estrutura: true });
+      res.innerHTML = ""; res.append(h("p", { class: "ok" }, `Restaurado: configuração (como rascunho) e ${n} imagem(ns)/documento(s) por publicar. Os ficheiros de código não são alterados pela Gestão: para os repor, copie-os do ZIP para o repositório.`));
+    } catch (e) { res.innerHTML = ""; res.append(h("p", { class: "erro" }, "Não foi possível restaurar: " + e.message)); }
   } });
-  el.append(h("div", { class: "linha" },
-    h("button", { class: "btn", onclick: () => download(`configuracao_portal_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(W, null, 1), "application/json") }, "⭳ " + L("Descarregar configuração", "Download configuration")),
-    inp, h("button", { class: "btn", onclick: () => inp.click() }, "⭱ " + L("Repor a partir de ficheiro", "Restore from file"))));
+  document.body.append(inp); inp.click();
+}
+
+function vAjuda(el) {
+  el.append(h("div", { class: "md g-ajuda-txt", html: `
+<p><strong>Tudo o que muda aqui aparece logo na página</strong>, só neste navegador (rascunho). Quando estiver satisfeito, carregue em <strong>Publicar</strong> para gravar no GitHub; o site actualiza para todos em 1 a 2 minutos.</p>
+<p><strong>Páginas e conteúdo:</strong> cada página tem separadores e cada separador tem blocos (texto, imagens, cartões, indicadores, gráficos, mapas, tabelas, documentos, formulários, páginas incorporadas, contacto…). Pode acrescentar, mover, duplicar, esconder e apagar qualquer bloco.</p>
+<p><strong>Gráficos:</strong> escolha a ficha, a tabela (registo principal ou repetição), o campo das categorias e o cálculo. Os campos «automáticos» (ano, província, entidade, ficha) funcionam em todas as fichas.</p>
+<p><strong>Fontes de dados:</strong> cole o link do Feature Service de cada ficha. O portal deixa de usar os dados de demonstração dessa ficha e passa a ler os dados reais. Use «Testar ligação» para ver se encontrou todas as tabelas.</p>
+<p><strong>Backup:</strong> descarregue um backup completo antes de mudanças grandes. Para voltar atrás, use Restaurar.</p>
+<p><strong>Atalho:</strong> pode abrir a Gestão a qualquer momento no botão discreto do canto inferior direito.</p>` }));
 }

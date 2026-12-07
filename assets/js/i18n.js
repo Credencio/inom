@@ -1,120 +1,80 @@
-// Textos da interface (PT/EN). Os conteúdos (Sobre, documentos, títulos dos gráficos) são editados na Gestão.
-export const UI = {
-  pt: {
-    nav_sobre: "Sobre", nav_dashboard: "Dashboard", nav_documentos: "Documentos", nav_fichas: "Fichas de campo",
-    nav_tecnica: "Área técnica", nav_entidade: "Os meus dados", nav_gestao: "Gestão do portal",
-    tec_validacao: "Validação de dados", tec_fontes: "Estado das fontes",
-    demo_banner: "Modo demonstração: os dados apresentados são fictícios. Configure as fontes de dados na Gestão do portal.",
-    carregando: "A carregar dados…", erro_fonte: "Não foi possível ler a fonte", sem_dados: "Sem dados para os filtros seleccionados",
-    filtros: "Filtros", f_provincia: "Província", f_distrito: "Distrito", f_posto: "Posto Administrativo", f_ano: "Ano",
-    f_inst: "Instituição / contribuinte", todos: "Todos", todas: "Todas", limpar: "Limpar filtros",
-    filtro_activo: "Filtro activo", clique_filtrar: "Clique numa barra ou fatia para filtrar os outros gráficos.",
-    exportar_pdf: "Exportar relatório (PDF)", descarregar: "Descarregar dados", dados_brutos: "Dados brutos", dados_analisados: "Dados analisados",
-    dados_ate: "Dados até", registos: "registos", fonte: "Fonte",
-    pdf_titulo: "Relatório de dados", pdf_gerado: "Gerado em", pdf_filtros: "Filtros aplicados", pdf_sem_filtros: "Nenhum (todos os dados)",
-    pdf_pagina_actual: "Só a página actual", pdf_todas: "Todas as páginas do dashboard", pdf_gerar: "Gerar PDF", pdf_a_gerar: "A gerar o relatório…",
-    dl_fichas: "Fichas a incluir", dl_formato: "Formato", dl_csv: "CSV (ficheiro .zip)", dl_xlsx: "Excel (.xlsx)", dl_geojson: "GeoJSON (só tabela principal)",
-    dl_aplicar_filtros: "Aplicar os filtros actuais", dl_rotulos: "Incluir colunas com os nomes das opções", dl_baixar: "Descarregar",
-    dl_privacidade: "Os campos pessoais (nomes, e-mails e telefones de quem preencheu) não são incluídos.",
-    dl_analisados_desc: "Tabelas com os valores de cada indicador e gráfico, calculados com os filtros actuais.",
-    dl_ambito: "Âmbito", cancelar: "Cancelar", fechar: "Fechar", guardar: "Guardar", adicionar: "Adicionar", remover: "Remover",
-    abrir: "Abrir", baixar: "Descarregar", procurar: "Procurar…", categoria: "Categoria", ano: "Ano", versao: "Versão",
-    doc_vazio: "Ainda não há documentos publicados.", fichas_intro: "Aceda aos formulários de recolha de dados no ArcGIS Survey123.",
-    abrir_survey: "Abrir formulário", abrir_app: "Abrir na app Survey123", sem_link: "Ligação ainda não disponível",
-    fichas_nota: "“Abrir formulário” abre a versão web no navegador. “Abrir na app Survey123” funciona no telemóvel ou tablet com a app instalada e permite recolher dados sem internet. Pode ser preciso entrar com a conta ArcGIS.", ficha_xlsx: "Descarregar XLSForm",
-    abrir_nova: "Abrir numa nova janela", painel_vazio: "Ainda não há painéis configurados. Adicione a ligação da aplicação ArcGIS Experience na Gestão do portal › Área técnica.",
-    val_intro: "Verificação automática da qualidade dos dados recolhidos. Corrija os registos na plataforma Survey123 ou no ArcGIS Online.",
-    val_registos: "Registos", val_problemas: "Problemas", val_ok: "Sem problemas", val_erros: "Erros", val_avisos: "Avisos",
-    val_ficha: "Ficha", val_tabela: "Tabela", val_registo: "Registo", val_campo: "Campo", val_regra: "Regra", val_valor: "Valor", val_gravidade: "Gravidade",
-    val_exportar: "Exportar lista (CSV)", val_editar: "Editar", val_todas_regras: "Todas as regras", val_todas_fichas: "Todas as fichas",
-    erro: "Erro", aviso: "Aviso",
-    r_obrigatorio: "Campo obrigatório vazio", r_sem_geom: "Sem localização no mapa", r_fora_bbox: "Localização fora de Moçambique",
-    r_data_futura: "Data no futuro", r_data_antiga: "Data anterior a 1950", r_limite: "Valor fora do intervalo esperado",
-    r_duplicado: "Possível registo duplicado (mesmo nome e distrito)", r_ligacao: "Ligação a um registo que não existe",
-    r_sigla: "Nome de instituição em sigla", r_vivas: "Plantas vivas acima das plantadas", r_sem_tecnico: "Registo sem código de técnico", r_tecnico_inactivo: "Técnico não validado ou suspenso", r_entidade_pendente: "Entidade pendente há muito tempo",
-    fontes_intro: "Estado da ligação a cada serviço de dados (Feature Service) e número de registos lidos.",
-    fonte_ok: "Ligado", fonte_demo: "Demonstração", fonte_vazio: "Não configurado", fonte_erro: "Erro",
-    campos_em_falta: "Campos da ficha em falta no serviço", ultimo_registo: "Último registo", tabelas: "Tabelas relacionadas",
-    login_titulo: "Entrar na gestão do portal", login_intro: "A gestão usa um token pessoal do GitHub com permissão de escrita no repositório do portal. O token fica guardado só neste separador do navegador e é apagado quando o fecha.",
-    login_owner: "Conta ou organização GitHub", login_repo: "Repositório", login_branch: "Ramo (branch)", login_token: "Token do GitHub",
-    login_entrar: "Entrar", login_sair: "Sair", login_erro: "Token inválido ou sem permissão de escrita neste repositório.",
-    login_ajuda: "Como criar o token: GitHub › Settings › Developer settings › Fine-grained tokens › Generate new token. Escolha só este repositório e dê a permissão “Contents: Read and write”.",
-    restrito: "Esta área exige entrar com um token do GitHub.", ir_login: "Entrar",
-    pt: "Português", en: "English", apoio: "Com o apoio de"
-  },
-  en: {
-    nav_sobre: "About", nav_dashboard: "Dashboard", nav_documentos: "Documents", nav_fichas: "Field forms",
-    nav_tecnica: "Technical area", nav_entidade: "My data", nav_gestao: "Portal management",
-    tec_validacao: "Data validation", tec_fontes: "Data source status",
-    demo_banner: "Demo mode: the data shown is fictitious. Configure the data sources in Portal management.",
-    carregando: "Loading data…", erro_fonte: "Could not read source", sem_dados: "No data for the selected filters",
-    filtros: "Filters", f_provincia: "Province", f_distrito: "District", f_posto: "Administrative post", f_ano: "Year",
-    f_inst: "Institution / contributor", todos: "All", todas: "All", limpar: "Clear filters",
-    filtro_activo: "Active filter", clique_filtrar: "Click a bar or slice to filter the other charts.",
-    exportar_pdf: "Export report (PDF)", descarregar: "Download data", dados_brutos: "Raw data", dados_analisados: "Analysed data",
-    dados_ate: "Data up to", registos: "records", fonte: "Source",
-    pdf_titulo: "Data report", pdf_gerado: "Generated on", pdf_filtros: "Filters applied", pdf_sem_filtros: "None (all data)",
-    pdf_pagina_actual: "Current page only", pdf_todas: "All dashboard pages", pdf_gerar: "Generate PDF", pdf_a_gerar: "Generating report…",
-    dl_fichas: "Forms to include", dl_formato: "Format", dl_csv: "CSV (.zip file)", dl_xlsx: "Excel (.xlsx)", dl_geojson: "GeoJSON (main table only)",
-    dl_aplicar_filtros: "Apply current filters", dl_rotulos: "Include columns with option names", dl_baixar: "Download",
-    dl_privacidade: "Personal fields (names, e-mails and phone numbers of data collectors) are not included.",
-    dl_analisados_desc: "Tables with the values behind each indicator and chart, computed with the current filters.",
-    dl_ambito: "Scope", cancelar: "Cancel", fechar: "Close", guardar: "Save", adicionar: "Add", remover: "Remove",
-    abrir: "Open", baixar: "Download", procurar: "Search…", categoria: "Category", ano: "Year", versao: "Version",
-    doc_vazio: "No documents published yet.", fichas_intro: "Access the data collection forms in ArcGIS Survey123.",
-    abrir_survey: "Open form", abrir_app: "Open in Survey123 app", sem_link: "Link not available yet",
-    fichas_nota: "“Open form” opens the web version in the browser. “Open in Survey123 app” works on a phone or tablet with the app installed and allows offline data collection. You may need to sign in with your ArcGIS account.", ficha_xlsx: "Download XLSForm",
-    abrir_nova: "Open in a new window", painel_vazio: "No panels configured yet. Add the ArcGIS Experience app link in Portal management › Technical area.",
-    val_intro: "Automatic quality check of the collected data. Fix records in Survey123 or ArcGIS Online.",
-    val_registos: "Records", val_problemas: "Issues", val_ok: "No issues", val_erros: "Errors", val_avisos: "Warnings",
-    val_ficha: "Form", val_tabela: "Table", val_registo: "Record", val_campo: "Field", val_regra: "Rule", val_valor: "Value", val_gravidade: "Severity",
-    val_exportar: "Export list (CSV)", val_editar: "Edit", val_todas_regras: "All rules", val_todas_fichas: "All forms",
-    erro: "Error", aviso: "Warning",
-    r_obrigatorio: "Required field is empty", r_sem_geom: "No map location", r_fora_bbox: "Location outside Mozambique",
-    r_data_futura: "Date in the future", r_data_antiga: "Date before 1950", r_limite: "Value outside expected range",
-    r_duplicado: "Possible duplicate (same name and district)", r_ligacao: "Link to a record that does not exist",
-    r_sigla: "Institution name as acronym", r_vivas: "Live plants exceed planted", r_sem_tecnico: "Record without staff code", r_tecnico_inactivo: "Staff member not validated or suspended", r_entidade_pendente: "Organisation pending for too long",
-    fontes_intro: "Connection status of each data service (Feature Service) and number of records read.",
-    fonte_ok: "Connected", fonte_demo: "Demo", fonte_vazio: "Not configured", fonte_erro: "Error",
-    campos_em_falta: "Form fields missing from the service", ultimo_registo: "Latest record", tabelas: "Related tables",
-    login_titulo: "Sign in to portal management", login_intro: "Management uses a personal GitHub token with write access to the portal repository. The token is kept only in this browser tab and is removed when you close it.",
-    login_owner: "GitHub account or organisation", login_repo: "Repository", login_branch: "Branch", login_token: "GitHub token",
-    login_entrar: "Sign in", login_sair: "Sign out", login_erro: "Invalid token or no write access to this repository.",
-    login_ajuda: "How to create the token: GitHub › Settings › Developer settings › Fine-grained tokens › Generate new token. Select only this repository and grant “Contents: Read and write”.",
-    restrito: "This area requires signing in with a GitHub token.", ir_login: "Sign in",
-    pt: "Português", en: "English", apoio: "Supported by"
-  }
-};
+// Idioma (PT/EN). Os textos do código traduzem-se aqui; os textos do conteúdo têm a forma {pt, en} na configuração.
+const CH = "portal_idioma";
+let lang = "pt";
+export const IDIOMAS = { pt: "Português", en: "English" };
+export const getLang = () => lang;
+export function setLang(l) { lang = l === "en" ? "en" : "pt"; try { localStorage.setItem(CH, lang); } catch { /* */ } document.documentElement.lang = lang; }
+export function iniciarLang(padrao = "pt") {
+  let l = null; try { l = localStorage.getItem(CH); } catch { /* */ }
+  const url = new URLSearchParams(location.search).get("lang");
+  setLang(url || l || padrao || "pt");
+}
 
-// Listas criadas pelo portal (não existem nas fichas)
-export const LISTAS_VIRTUAIS = {
-  _estado_monitoria: {
-    em_recuperacao: { pt: "Em recuperação", en: "Recovering" },
-    abaixo_limiar: { pt: "Abaixo do limiar", en: "Below threshold" },
-    sem_dados: { pt: "Monitorizada, sem dados de plantio", en: "Monitored, no planting data" },
-    sem_monitoria: { pt: "Sem monitoria", en: "Not monitored" }
-  },
-  _ativo: { sim: { pt: "Activo", en: "Active" }, nao: { pt: "Encerrado", en: "Closed" } },
-  _causa_humana: { sim: { pt: "Com causas humanas", en: "Human causes" }, nao: { pt: "Sem causas humanas", en: "No human causes" } },
-  _dataset: {
-    viveiros: { pt: "Viveiros", en: "Nurseries" }, degradadas: { pt: "Áreas degradadas", en: "Degraded areas" },
-    restauracao: { pt: "Áreas de restauração", en: "Restoration areas" }, monitoria: { pt: "Monitoria", en: "Monitoring" },
-    levantamento: { pt: "Levantamento ecológico", en: "Ecological survey" }, ervas: { pt: "Ervas marinhas", en: "Seagrass" },
-    entidades: { pt: "Entidades", en: "Organisations" }, poligonos: { pt: "Restauração em mangal degradado mapeado", en: "Restoration on mapped degraded mangrove" }
-  },
-  _vazio: { "": { pt: "Sem informação", en: "No information" } }
-};
+/** Texto do conteúdo: aceita "texto" ou {pt:"…", en:"…"} */
+export function tr(v, l = lang) {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "object" && !Array.isArray(v) && ("pt" in v || "en" in v)) return (v[l] || v.pt || v.en || "");
+  return v;
+}
+const ehBilingue = v => v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length && Object.keys(v).every(k => k === "pt" || k === "en");
+/** Cópia de um objeto com todos os textos {pt,en} resolvidos no idioma actual */
+export function loc(o, l = lang) {
+  if (ehBilingue(o)) return tr(o, l);
+  if (Array.isArray(o)) return o.map(x => loc(x, l));
+  if (o && typeof o === "object") { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = loc(v, l); return r; }
+  return o;
+}
 
-export const VIRTUAIS_CAMPOS = {
-  _provincia: { pt: "Província", en: "Province", list: "provincia" },
-  _distrito: { pt: "Distrito", en: "District", list: "distrito" },
-  _posto: { pt: "Posto administrativo", en: "Administrative post", list: "posto_adm" },
-  _ano: { pt: "Ano", en: "Year" },
-  _instituicao: { pt: "Instituição", en: "Institution" },
-  _area_ha: { pt: "Área do polígono (ha)", en: "Polygon area (ha)" },
-  _pessoas: { pt: "Pessoas envolvidas", en: "People involved" },
-  _estado_monitoria: { pt: "Estado de monitoria", en: "Monitoring status", list: "_estado_monitoria" },
-  _ativo: { pt: "Viveiro activo", en: "Active nursery", list: "_ativo" },
-  _causa_humana: { pt: "Causa humana", en: "Human cause", list: "_causa_humana" },
-  _rotulo: { pt: "Nome", en: "Name" }
+/** Textos fixos do portal (a chave é o texto em português) */
+const EN = {
+  "Saltar para o conteúdo": "Skip to content", "Páginas": "Pages", "Ligações": "Links", "Menu": "Menu", "Voltar ao topo": "Back to top", "Gestão do portal": "Portal management", "Gestão": "Management",
+  "Está a ver um rascunho que ainda não foi publicado.": "You are viewing an unpublished draft.", "Publicar": "Publish", "Descartar": "Discard",
+  "Ainda não há páginas. Abra a Gestão para criar a primeira.": "There are no pages yet. Open Management to create the first one.",
+  "Aberto como ficheiro local: para ver os dados reais e publicar, use o site no GitHub Pages.": "Opened as a local file: to see the real data and publish, use the site on GitHub Pages.",
+  "Sem ligação à internet: os gráficos aparecem como tabelas e os mapas não carregam.": "No internet connection: charts are shown as tables and maps do not load.",
+  "Erro ao carregar os dados: ": "Error loading data: ", "Desenvolvido com apoio de": "Developed with support from",
+  // filtros
+  "Filtrar": "Filter", "Província": "Province", "Distrito": "District", "Ano": "Year", "Entidade": "Organisation", "Mês": "Month", "Ficha": "Form",
+  "Todos": "All", "escolhidos": "selected", "Sem valores": "No values", "Limpar": "Clear", "Dados de demonstração": "Demo data",
+  "Ainda não há Feature Services ligados na Gestão": "No Feature Services are connected in Management yet",
+  // gráficos e tabelas
+  "Sem dados para mostrar com os filtros actuais.": "No data to show with the current filters.", "registos": "records", "Registos": "Records", "valores em %": "values in %",
+  "Mostrar como tabela": "Show as table", "Mostrar como gráfico": "Show as chart", "Alternar gráfico e tabela": "Toggle chart and table", "Exportar imagem JPG": "Export JPG image",
+  "Descarregar os dados do gráfico (Excel)": "Download chart data (Excel)", "Não foi possível gerar a imagem.": "Could not create the image.", "Procurar…": "Search…", "Sem registos.": "No records.",
+  "Anterior": "Previous", "Seguinte": "Next", "Sem resposta": "No answer", "Outros": "Others", "Total": "Total", "Registo principal": "Main record",
+  "O mapa não carregou (sem ligação à biblioteca Leaflet).": "The map did not load (Leaflet library unavailable).", "Satélite": "Satellite", "Ruas": "Streets", "Cinzento claro": "Light grey", "Topográfico": "Topographic",
+  "Província (portal)": "Province (portal)", "Ano (portal)": "Year (portal)", "Tipo de geometria": "Geometry type", "Longitude": "Longitude", "Latitude": "Latitude",
+  "Linha de base": "Baseline",
+  // blocos
+  "Este bloco não pôde ser desenhado: ": "This block could not be drawn: ", "Tipo de bloco desconhecido: ": "Unknown block type: ", "Saber mais": "Learn more",
+  "Abrir numa nova janela": "Open in a new window", "Página incorporada": "Embedded page",
+  "Ainda não foi colocado o endereço desta página. Na Gestão, cole o link da aplicação (por exemplo, do ArcGIS Experience Builder).": "The address of this page has not been set yet. In Management, paste the app link (for example, from ArcGIS Experience Builder).",
+  "Dados de demonstração.": "Demo data.", "Ligado ao Feature Service": "Connected to the Feature Service", "Erro na ligação": "Connection error", "Sem ligação": "Not connected", "A carregar": "Loading",
+  "Estado": "Status", "Fonte": "Source", "Todas": "All", "Documento": "Document", "Ficheiro": "File", "Ligação": "Link", "Imagem": "Image",
+  "Nenhum documento corresponde à pesquisa.": "No document matches your search.", "Ainda não há documentos. Acrescente-os na Gestão.": "There are no documents yet. Add them in Management.",
+  "Procurar documentos…": "Search documents…", "Formulário": "Form", "Abrir na aplicação": "Open in the app", "No navegador": "In the browser", "QR": "QR",
+  "Aponte a câmara do telemóvel para abrir na aplicação Survey123": "Point your phone camera here to open it in the Survey123 app",
+  "Ainda sem link do formulário (a acrescentar na Gestão).": "No form link yet (to be added in Management).", "Abrir no Survey123": "Open in Survey123",
+  "Morada": "Address", "Telefone": "Phone", "E-mail": "Email", "Horário": "Opening hours", "Nome": "Name", "Assunto": "Subject", "Mensagem": "Message", "Enviar mensagem": "Send message",
+  "Mensagem enviada. Obrigado!": "Message sent. Thank you!", "Não foi possível enviar. Tente pelo e-mail indicado.": "Could not send. Please use the email address shown.",
+  "Contacto pelo portal": "Contact via the portal", "Organização": "Organisation", "O seu nome": "Your name", "Instituição / empresa": "Institution / company", "nome@exemplo.com": "name@example.com", "Área de interesse": "Area of interest", "Conte-nos um pouco sobre a sua sugestão ou dúvida…": "Tell us a little about your suggestion or question…", "Será aberto o seu programa de e-mail, com a mensagem preenchida.": "Your email program will open with the message filled in.", "Falta configurar o e-mail de destino na Gestão.": "The destination email has not been set in Management.", "Fechar": "Close",
+  // relatórios
+  "1. Fichas a incluir": "1. Forms to include", "2. Filtros e idioma": "2. Filters and language", "Os relatórios usam os filtros escolhidos no topo do dashboard. Agora: ": "Reports use the filters chosen at the top of the dashboard. Now: ",
+  "Escrever as respostas por extenso (rótulos), em vez dos códigos": "Write answers in full (labels) instead of codes", "Idioma do relatório": "Report language",
+  "Relatório analisado (PDF)": "Analysed report (PDF)", "Capa, resumo, indicadores e todos os gráficos do dashboard, cada um com a sua tabela.": "Cover, summary, indicators and every dashboard chart, each with its table.",
+  "Relatório analisado (Excel)": "Analysed report (Excel)", "Uma folha de resumo, os indicadores e uma folha por gráfico, com os valores calculados.": "A summary sheet, the indicators and one sheet per chart with the calculated values.",
+  "Dados completos": "Complete data", "Todos os registos de cada ficha e das suas tabelas relacionadas, sem dados pessoais.": "Every record of each form and its related tables, without personal data.",
+  "Escolha pelo menos uma ficha.": "Choose at least one form.", "A preparar": "Preparing", "pronto.": "ready.", "Não foi possível gerar: ": "Could not generate: ",
+  "Sem filtros (todos os registos)": "No filters (all records)", "Portal": "Portal", "Relatório": "Report", "Gerado em": "Generated on", "Filtros": "Filters", "Fichas": "Forms",
+  "ATENÇÃO": "WARNING", "Contém dados fictícios de demonstração (fichas ainda sem Feature Service).": "Contains fictitious demo data (forms not yet connected to a Feature Service).",
+  "Leia-me": "Read me", "Resumo": "Summary", "Província(s)": "Province(s)", "Primeiro ano": "First year", "Último ano": "Last year", "Indicadores": "Indicators",
+  "Secção": "Section", "Grupo": "Group", "Indicador": "Indicator", "Valor": "Value", "Gráfico": "Chart", "Folha": "Sheet", "Tabela": "Table", "Linhas": "Rows",
+  "Resumo por ficha": "Summary by form", "Anos": "Years", "Contém dados fictícios de demonstração.": "Contains fictitious demo data.", "Gerado em ": "Generated on ",
+  "a biblioteca de Excel não carregou (verifique a ligação à internet)": "the Excel library did not load (check your internet connection)",
+  "a biblioteca de PDF não carregou (verifique a ligação à internet)": "the PDF library did not load (check your internet connection)", "a biblioteca ZIP não carregou": "the ZIP library did not load",
+  "Relatório de monitoria": "Monitoring report", "Dados completos ": "Complete data ",
+  // meses
+  "jan": "Jan", "fev": "Feb", "mar": "Mar", "abr": "Apr", "mai": "May", "jun": "Jun", "jul": "Jul", "ago": "Aug", "set": "Sep", "out": "Oct", "nov": "Nov", "dez": "Dec"
 };
+export function t(pt) { return lang === "en" ? (EN[pt] ?? pt) : pt; }
+export const localeNum = () => (lang === "en" ? "en-GB" : "pt-PT");

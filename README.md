@@ -1,74 +1,73 @@
-# Portal de Monitoria de Mangal e Ervas Marinhas de Moçambique
+# Portal de reporte · Monitoria de Mangal e Ervas Marinhas
 
-Site estático (HTML + JavaScript, sem servidor) para publicar no **GitHub Pages**. Lê directamente os Feature Services das fichas Survey123 e mostra os resultados num dashboard bilingue (PT/EN).
+Site estático (GitHub Pages) que lê os dados das 7 fichas Survey123 no ArcGIS Online e mostra
+Sobre, Dashboard, Documentos, Área técnica (formulários, validação, fontes de dados) e Contacto.
+Tudo se altera na **Gestão** (botão discreto no canto inferior direito), sem programar.
 
-## Abas do portal
+## 1. Publicar no GitHub Pages
+1. Crie um repositório no GitHub (ex.: `portal-monitoria`) e carregue **todo o conteúdo desta pasta**
+   (inclui o ficheiro oculto `.nojekyll`).
+2. No repositório: **Settings › Pages › Build and deployment › Deploy from a branch**, ramo `main`, pasta `/ (root)`.
+3. Ao fim de 1–2 minutos o site fica em `https://<utilizador>.github.io/<repositório>/`.
 
-| Aba | O que tem |
-|---|---|
-| **Sobre** | Texto de apresentação (editável na Gestão). |
-| **Dashboard** | 8 páginas: Visão geral, Degradação, Restauração, Monitoria, Viveiros, Levantamento ecológico, Ervas marinhas e Sobre os dados. Inclui filtros (província, distrito, posto, ano, instituição), filtro cruzado (clicar num gráfico filtra os outros), relatório em PDF e descarregamento de dados brutos e analisados. |
-| **Documentos** | Relatórios e guias (carregados na Gestão). |
-| **Fichas de campo** | Descarregamento das fichas XLSForm (pasta `fichas/`). |
-| **Área técnica** | Validação de dados (erros e avisos por registo, exportação CSV, botão para editar no Survey123) e estado das fontes. |
-| **Gestão do portal** | Editor gráfico de tudo o que está acima, sem programar. Entra-se com um token do GitHub. |
+## 2. Ligar a Gestão ao GitHub (para publicar alterações)
+1. Crie um token em **GitHub › Settings › Developer settings › Fine-grained tokens**:
+   acesso só a este repositório, permissão **Contents: Read and write**.
+2. No site, abra a Gestão › **Ligação ao GitHub**, confirme dono/repositório/ramo e cole o token.
+   O token fica só nessa janela do navegador (não é gravado no site).
+3. As alterações aparecem logo no seu navegador como rascunho. **Publicar** grava-as no repositório.
 
-## 1. Publicar no GitHub Pages (uma vez)
+## 3. Ligar os dados reais (Feature Services)
+Gestão › **Fontes de dados** › cole o endereço do Feature Service de cada ficha (termina em `/FeatureServer`).
+- As repetições das fichas são tabelas do mesmo serviço; o portal associa-as pelo nome.
+  Use **Testar ligação** para confirmar e, se faltar alguma, escreva o nome certo ou um endereço próprio.
+- O serviço tem de estar partilhado com **Todos (público)**. Recomenda-se uma **vista pública sem dados pessoais**.
+- Enquanto uma ficha não tiver endereço, o portal mostra dados de demonstração (pode desligar isto).
 
-1. Crie um repositório no GitHub (por exemplo `portal-mangal`) e carregue **todo o conteúdo desta pasta** para a raiz do repositório (pode arrastar os ficheiros em *Add file › Upload files*).
-2. No repositório: *Settings › Pages › Build and deployment › Source: Deploy from a branch*, escolha o ramo `main` e a pasta `/ (root)`. Guarde.
-3. Ao fim de 1 a 2 minutos o portal fica em `https://<conta>.github.io/portal-mangal/`.
+## 4. Formulários e validação
+- Área técnica › Formulários: na Gestão, cole o **ID do item** de cada formulário Survey123
+  (os 32 caracteres do endereço). Os botões abrem a aplicação Survey123 Field App (`arcgis-survey123://`),
+  o navegador e um código QR.
+- Área técnica › Validação: cole o link da aplicação do **ArcGIS Experience Builder** no bloco «Página incorporada».
+  Para aparecer dentro do portal, a Experience tem de permitir ser incorporada (partilha e definições da app).
 
-Enquanto as fontes não estiverem configuradas, o portal mostra **dados de demonstração** (fictícios), com um aviso no topo.
+## 5. Relatórios
+Dashboard › Relatórios: PDF e Excel **analisados** (indicadores e todos os gráficos com as suas tabelas)
+e **dados completos** (Excel ou CSV, todas as tabelas, sem dados pessoais). Cada gráfico tem ainda
+os botões gráfico↔tabela, JPG e Excel.
 
-## Abrir no computador (para testar antes de publicar)
+## 6. Backup
+Gestão › **Cópia de segurança**: ZIP com tudo (código, configuração, imagens, documentos, fichas e,
+opcionalmente, os dados). Com o GitHub ligado, copia todos os ficheiros do repositório. O restauro repõe
+a configuração e os ficheiros carregados como rascunho, para rever antes de publicar.
 
-Abrir o `index.html` com duplo clique **não funciona**: o navegador bloqueia a leitura dos ficheiros de configuração quando a página é aberta como ficheiro (`file://`). Use um servidor local:
+## 7. Quando mudar uma ficha (XLSForm)
+Substitua o ficheiro em `docs/fichas/` e corra `python tools/extrair_esquema.py` (precisa de `openpyxl`).
+Isto actualiza `data/schema.json` (perguntas, opções e tabelas). Publique os dois ficheiros.
 
-- **Com Python** (Windows, Mac ou Linux): abra uma janela de comandos na pasta do portal e escreva `python -m http.server 8000`. Depois abra `http://localhost:8000` no navegador.
-- **Com o Visual Studio Code**: instale a extensão *Live Server*, abra a pasta e clique em *Go Live*.
+## 8. Idiomas (PT/EN)
+O botão PT/EN no menu muda o idioma do site. Na Gestão, cada texto tem um campo PT e um campo EN
+(EN vazio = mostra o português). As perguntas e as opções das fichas já vêm traduzidas em
+`tools/traducoes_en.py`; ao mudar uma ficha, acrescente aí as traduções novas e corra `python tools/extrair_esquema.py`.
+Nos relatórios pode escolher o idioma (PDF, Excel e CSV).
 
-É preciso **ligação à internet**: as bibliotecas dos gráficos, do mapa e do PDF, e os dados do ArcGIS Online, vêm da internet.
+## 9. Cartões de indicadores
+Cada indicador pode ter: cartão em destaque (fundo escuro), cor, barra de progresso (valor máximo),
+classificação com etiqueta colorida (ex.: Baixa / Moderada / Boa a partir de certos valores) e comparação
+com um valor de referência (ex.: linha de base 2024), com ▲▼ a verde ou vermelho.
 
-## 2. Ligar os dados reais (Feature Services)
+## 10. Abrir no computador (sem servidor)
+Extraia o ZIP para uma pasta e abra o `index.html` com duplo clique. O portal abre com os dados de demonstração
+(ou com as ligações configuradas, se houver internet). Sem internet, os gráficos aparecem como tabelas e os mapas
+não carregam, porque essas bibliotecas vêm da internet. Para gerir e publicar, use o site no GitHub Pages.
 
-1. No ArcGIS Online, para cada camada das fichas, crie uma **vista** (*Create View Layer*), retire os campos pessoais (nome, e-mail e telefone de quem preencheu) e **partilhe a vista publicamente**. O portal é um site público: só lê camadas públicas.
-2. No portal, abra **Gestão do portal › Fontes de dados**, cole o URL de cada vista (termina em `/FeatureServer`) e clique em **Testar ligação**.
-3. Opcional: cole o *ID do formulário Survey123* de cada ficha, para a Área técnica mostrar o botão **Editar** em cada problema.
-4. Desligue **Usar dados de demonstração** e clique em **Guardar e publicar**.
+## 11. Se alterar o código
+O site usa o ficheiro único `assets/js/portal.js`. Depois de mudar algo em `assets/js/*.js`, corra
+`node tools/construir.mjs` (precisa do esbuild: `npm i -D esbuild`). A Gestão não mexe no código.
 
-## 3. Entrar na Gestão (token do GitHub)
-
-1. GitHub › *Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token*.
-2. *Repository access*: escolha **só** o repositório do portal. *Permissions › Contents*: **Read and write**. Defina uma data de expiração.
-3. No portal, abra **Gestão do portal**, confirme a conta e o repositório e cole o token.
-
-O token fica guardado apenas no separador do navegador (é apagado ao fechá-lo) e nunca é gravado no repositório. Cada gravação cria um *commit* no repositório, por isso todas as alterações ficam registadas e podem ser revertidas no GitHub.
-
-## 4. O que se pode alterar na Gestão
-
-- Nome, subtítulo, cores, **logótipo do InOM** (cabeçalho e PDF) e **logótipo da LIKULU** (rodapé). Os logótipos incluídos são marcadores: substitua-os pelos ficheiros oficiais.
-- Texto da página Sobre (PT e EN).
-- Documentos e fichas de campo (carregar ficheiros ou colar ligações).
-- Fontes de dados, campo usado para o filtro de ano e campos de instituições.
-- Dashboard: páginas, indicadores e gráficos (título, tipo, campos, cálculo, ordem, largura). Há uma opção *Avançado (JSON)* para gráficos com várias séries.
-- Regras de validação, campos excluídos dos descarregamentos e cópia de segurança da configuração.
-
-Toda a configuração fica em `config/portal.json`.
-
-## 5. Quando uma ficha mudar
-
-Os nomes dos campos e das opções vêm das fichas em `fichas/`. Depois de alterar uma ficha:
-
-1. Substitua o ficheiro `.xlsx` em `fichas/` (pode ser pela Gestão › Fichas de campo).
-2. Num computador com Python e `openpyxl`, corra `python tools/extrair_esquema.py` e carregue para o repositório os ficheiros `config/schema.json` e `config/choices.json` actualizados.
-
-As traduções para inglês das opções estão em `tools/rotulos_en.json`.
-
-## Notas técnicas
-
-- Bibliotecas carregadas de `cdn.jsdelivr.net`: ECharts (gráficos), Leaflet (mapa), jsPDF (relatório), SheetJS (Excel), JSZip e Marked.
-- Cada repetição (*repeat*) das fichas é lida como tabela relacionada e ligada pelo `parentglobalid`.
-- A Monitoria herda a província, o distrito e as instituições da área de restauração escolhida (`id_area_restauracao`).
-- A área (ha) é calculada a partir dos polígonos desenhados nas fichas.
-- Esconder a Área técnica com login não protege os dados: a protecção está na partilha das camadas no ArcGIS Online.
+## Estrutura
+- `config/portal.json` – todo o conteúdo e configuração (é o que a Gestão edita); `config/portal.js` é a cópia para abrir sem servidor
+- `data/schema.json` – estrutura das fichas
+- `assets/js/` – código (app, dados, gráficos, blocos, relatórios, gestão)
+- `docs/fichas/` – as 7 fichas XLSForm
+- `tools/` – scripts para regenerar o esquema e a configuração inicial
