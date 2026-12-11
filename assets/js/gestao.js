@@ -2,7 +2,7 @@
 import { S, DATASETS, nomeDs, guardarRascunho, descartarRascunho, marcarPublicado, completar } from "./estado.js";
 import { h, icone, ICONES, toast, modal, confirmar, debounce, slug, uid, clone, download, lerFicheiro, hoje, norm, esc } from "./util.js";
 import { BLOCOS, IMAGENS, imgURL } from "./blocos.js";
-import { camposDe, tabelasDe, rotuloTabela, VIRTUAIS, opcoes, inspeccionar, campo as campoSchema, privados } from "./dados.js";
+import { camposDe, tabelasDe, rotuloTabela, VIRTUAIS, opcoes, inspeccionar, campo as campoSchema, privados, NIVEIS, campoNivel } from "./dados.js";
 import { desenharMoldura, desenharPagina, recarregarDados, aplicarTema } from "./app.js";
 import * as GH from "./github.js";
 import { blocosFicha } from "./auto.js";
@@ -212,6 +212,7 @@ function vMenu(el) {
     item("estrela", "Identidade e aspecto", "Nome, logótipo, cores, letra, rodapé", () => ir("Identidade e aspecto", vIdentidade)),
     item("menu", "Páginas e conteúdo", "Criar, ordenar, esconder e editar páginas, separadores e blocos", () => ir("Páginas e conteúdo", vPaginas)),
     item("nuvem", "Fontes de dados", "Links dos Feature Services de cada ficha e das suas tabelas", () => ir("Fontes de dados", vFontes)),
+    item("check", "Validação dos dados", "Que níveis de validação um registo precisa para aparecer no portal", () => ir("Validação dos dados", vValidacao)),
     item("escudo", "Privacidade", "Campos que nunca aparecem nem se descarregam", () => ir("Privacidade", vPrivacidade)),
     item("imagem", "Ficheiros", "Imagens e documentos carregados", () => ir("Ficheiros", vFicheiros)),
     item("guardar", "Cópia de segurança", "Backup completo do portal e restauro", () => ir("Cópia de segurança", vBackup)),
@@ -376,9 +377,33 @@ function vFontes(el) {
             r.faltam.length ? h("p", { class: "erro" }, `Faltam ${r.faltam.length} tabela(s): escreva o nome certo ou o endereço próprio.`) : h("p", { class: "ok" }, "Todas as tabelas foram associadas."));
         } catch (e) { resultado.innerHTML = ""; resultado.append(h("p", { class: "erro" }, "Erro: " + e.message)); }
       } }, icone("procurar", 14), " Testar ligação e ver as tabelas")),
-      resultado, D.erro ? h("p", { class: "erro" }, "Último erro: " + D.erro) : null);
+      resultado, D.erro ? h("p", { class: "erro" }, "Último erro: " + D.erro) : null,
+      D.validacao && D.validacao.nota ? h("p", { class: "erro" }, "Validação: " + D.validacao.nota + ". Acrescente os campos de validação à ficha (ver Validação dos dados).") : null);
     el.append(cartao);
   }
+}
+
+const NOME_NIVEL = { distrital: "Distrital", provincial: "Provincial", nacional: "Nacional (central)" };
+function vValidacao(el) {
+  const vd = S.cfg.dados.validacao;
+  el.append(h("div", { class: "g-caixa" }, h("p", {}, "Cada ficha tem um campo de estado por nível de validação (distrital, provincial e nacional). O portal só mostra um registo se ele estiver ",
+    h("strong", {}, "«validado» em todos os níveis escolhidos"), " abaixo. As partes repetidas (quadrículas, espécies, medições…) seguem sempre o seu registo principal.")),
+    editor({ k: "activa", rotulo: "Mostrar só registos validados", tipo: "bool" }, vd, {}),
+    editor({ k: "niveis", rotulo: "Níveis exigidos para um registo ser considerado válido", tipo: "multi", opcoes: NOME_NIVEL }, vd, {}),
+    h("p", { class: "suave" }, "Por agora basta o nível nacional. Quando os distritos e as províncias começarem a validar, marque também esses níveis: o portal passa a exigir a aprovação em todos."),
+    editor({ k: "semCampos", rotulo: "Fichas que ainda não têm os campos dos níveis escolhidos", tipo: "select",
+      opcoes: [["todos", "Mostrar todos os registos e assinalar em Fontes de dados"], ["nenhum", "Não mostrar nenhum registo"]] }, vd, {}),
+    h("details", { class: "g-fonte" }, h("summary", {}, h("strong", {}, "Nomes dos campos de validação"), h("small", {}, "avançado")),
+      h("p", { class: "suave" }, "Nomes dos campos nas camadas. Mude só se as fichas usarem outros nomes. A ficha de Entidades e Técnicos usa estado_entidade como nível nacional."),
+      ...NIVEIS.map(n => editor({ k: n, rotulo: NOME_NIVEL[n], tipo: "texto", mono: true }, vd.campos, {})),
+      editor({ k: "valor", rotulo: "Valor que significa aprovado", tipo: "texto", mono: true }, vd, {})),
+    h("div", { class: "g-linha" }, h("button", { class: "btn primario pequeno", onclick: async () => { toast("A aplicar e a recarregar os dados…"); await recarregarDados(); toast("Dados recarregados com a nova regra.", "ok"); refazer(); } }, icone("check", 14), " Aplicar e recarregar os dados")),
+    h("h3", { class: "g-sec" }, "Situação de cada ficha"),
+    h("table", { class: "g-tab" }, h("thead", {}, h("tr", {}, h("th", {}, "Ficha"), h("th", {}, "Níveis aplicados"), h("th", {}, "Campos em falta"), h("th", {}, "Registos"))),
+      h("tbody", {}, DATASETS.map(ds => { const D = S.dados[ds] || {}, V = D.validacao;
+        const aplic = V ? (V.aplicados.length ? V.aplicados.map(n => NOME_NIVEL[n]).join(", ") : "—") : (D.estado === "demo" ? "demonstração" : "—");
+        const falta = V && V.emFalta.length ? V.emFalta.map(n => campoNivel(ds, n)).join(", ") : "—";
+        return h("tr", {}, h("td", {}, nomeDs(ds)), h("td", {}, aplic), h("td", { class: V && V.emFalta.length ? "erro" : "" }, falta, V && V.nota ? h("br") : null, V && V.nota ? h("small", {}, V.nota) : null), h("td", {}, String((D.tabelas?.main || []).length))); }))));
 }
 
 function vPrivacidade(el) {

@@ -116,21 +116,47 @@ export async function inspeccionar(ds, f) {
   return { servico, todas, mapa, faltam: reps.filter(r => !mapa[r]) };
 }
 
-async function lerCamada(url) {
+export const NIVEIS = ["distrital", "provincial", "nacional"];
+// Campo de validação de um nível numa ficha (a ficha de Entidades usa estado_entidade)
+export function campoNivel(ds, nivel) {
+  const v = S.cfg.dados.validacao;
+  return ((v.porFicha[ds] || {})[nivel] || v.campos[nivel] || "").toLowerCase();
+}
+// Decide a condição de validação a partir dos campos que a camada tem
+function regraValidacao(ds, campos) {
+  const v = S.cfg.dados.validacao;
+  if (!v.activa) return { where: "1=1", aplicados: [], emFalta: [], nota: "validação desligada" };
+  const escolhidos = NIVEIS.filter(n => v.niveis.includes(n));
+  const aplicados = escolhidos.filter(n => campos.has(campoNivel(ds, n)));
+  const emFalta = escolhidos.filter(n => !aplicados.includes(n));
+  const valor = String(v.valor || "validado").replace(/'/g, "''");
+  if (!aplicados.length) return v.semCampos === "nenhum"
+    ? { where: "1=0", aplicados, emFalta, nota: "sem campos de validação: nenhum registo é mostrado" }
+    : { where: "1=1", aplicados, emFalta, nota: "sem campos de validação: todos os registos são mostrados" };
+  return { where: aplicados.map(n => `${campoNivel(ds, n)} = '${valor}'`).join(" AND "), aplicados, emFalta, nota: "" };
+}
+
+async function lerCamada(url, regra) {
   const meta = await getJSON(url);
+  const campos = new Set((meta.fields || []).map(x => x.name.toLowerCase()));
+  const val = regra ? regra(campos) : null;
+  const where = val ? val.where : "1=1";
   const datas = new Set((meta.fields || []).filter(x => x.type === "esriFieldTypeDate").map(x => x.name.toLowerCase()));
   const passo = Math.min(meta.maxRecordCount || 1000, 2000);
   const feats = [];
   for (let off = 0; off < 200000; off += passo) {
-    const j = await getJSON(url + "/query", { where: "1=1", outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: off, resultRecordCount: passo });
+    if (where === "1=0") break;
+    const j = await getJSON(url + "/query", { where, outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: off, resultRecordCount: passo });
     feats.push(...(j.features || []));
     if (!j.exceededTransferLimit && (j.features || []).length < passo) break;
   }
-  return feats.map(ft => {
+  const lista = feats.map(ft => {
     const a = {};
     for (const [k, v] of Object.entries(ft.attributes || {})) { const kk = k.toLowerCase(); a[kk] = datas.has(kk) && v !== null ? new Date(v) : v; }
     return { a, g: esriParaGeo(ft.geometry) };
   });
+  if (val) lista.validacao = val;
+  return lista;
 }
 function esriParaGeo(g) {
   if (!g) return null;
@@ -143,7 +169,8 @@ function esriParaGeo(g) {
 async function lerArcGIS(ds, f) {
   const insp = await inspeccionar(ds, f);
   const tabelas = {};
-  for (const t of tabelasDe(ds)) tabelas[t] = insp.mapa[t] ? await lerCamada(insp.mapa[t].url) : [];
+  for (const t of tabelasDe(ds)) tabelas[t] = insp.mapa[t] ? await lerCamada(insp.mapa[t].url, t === "main" ? campos => regraValidacao(ds, campos) : null) : [];
+  const validacao = tabelas.main.validacao || null;
   // ligar filhos aos pais (parentglobalid → globalid)
   const porGid = {};
   for (const t of tabelasDe(ds)) for (const r of tabelas[t]) if (r.a.globalid) porGid[norm(r.a.globalid).replace(/[{}]/g, "")] = r;
@@ -151,7 +178,13 @@ async function lerArcGIS(ds, f) {
     r.tab = t; r.ds = ds;
     if (t !== "main") r.pai = porGid[norm(r.a.parentglobalid).replace(/[{}]/g, "")] || null;
   }
-  return { estado: "arcgis", tabelas, faltam: insp.faltam, mapa: insp.mapa };
+  // com a validação activa, as partes repetidas só ficam se o seu registo principal foi aprovado
+  if (validacao && validacao.where !== "1=1") {
+    const raiz = r => { let x = r, n = 0; while (x.pai && n++ < 6) x = x.pai; return x; };
+    const aprovados = new Set(tabelas.main);
+    for (const t of tabelasDe(ds)) if (t !== "main") tabelas[t] = tabelas[t].filter(r => aprovados.has(raiz(r)));
+  }
+  return { estado: "arcgis", tabelas, faltam: insp.faltam, mapa: insp.mapa, validacao };
 }
 
 /* ---------- campos derivados ---------- */

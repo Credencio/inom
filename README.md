@@ -71,3 +71,9 @@ O site usa o ficheiro único `assets/js/portal.js`. Depois de mudar algo em `ass
 - `assets/js/` – código (app, dados, gráficos, blocos, relatórios, gestão)
 - `docs/fichas/` – as 7 fichas XLSForm
 - `tools/` – scripts para regenerar o esquema e a configuração inicial
+
+## Validação em níveis
+
+Cada ficha de campo tem um grupo oculto «Validação do registo» com um estado por nível: `estado_distrital`, `estado_provincial` e `estado_nacional` (pendente / validado / rejeitado), mais quem validou, a data e observações. A ficha de Entidades e Técnicos usa `estado_entidade` como nível nacional.
+
+O portal só lê registos com o valor `validado` em todos os níveis escolhidos em **Gestão › Validação dos dados**. Por defeito exige apenas o nível nacional. Quando os distritos e as províncias começarem a validar, o gestor marca esses níveis e publica. As partes repetidas seguem sempre o registo principal.
