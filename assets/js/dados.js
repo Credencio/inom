@@ -62,16 +62,22 @@ export async function carregarDados() {
   S.dados = {};
   const usarDemo = S.cfg.dados.demo;
   let demo = null;
+  // as fichas ligadas ao ArcGIS lêem-se todas ao mesmo tempo
+  await Promise.all(DATASETS.map(async ds => {
+    const f = S.cfg.dados.fontes[ds];
+    if (!(f.url && f.url.trim())) return;
+    try { S.dados[ds] = await lerArcGIS(ds, f); }
+    catch (e) { console.error(ds, e); S.dados[ds] = { estado: "erro", erro: e.message, tabelas: vazias(ds) }; }
+  }));
   for (const ds of DATASETS) {
     const f = S.cfg.dados.fontes[ds];
-    if (f.url && f.url.trim()) {
-      try { S.dados[ds] = await lerArcGIS(ds, f); }
-      catch (e) { console.error(ds, e); S.dados[ds] = { estado: "erro", erro: e.message, tabelas: vazias(ds) }; }
-    } else if (usarDemo) {
+    if (f.url && f.url.trim()) continue;
+    else if (usarDemo) {
       demo = demo || gerarDemo(S.schema);
       S.dados[ds] = { estado: "demo", tabelas: demo[ds] };
     } else S.dados[ds] = { estado: "vazio", tabelas: vazias(ds) };
   }
+  S.dados = Object.fromEntries(DATASETS.map(ds => [ds, S.dados[ds]]));   // ordem fixa das fichas
   derivar();
   return S.dados;
 }
@@ -81,10 +87,18 @@ export const algumDemo = () => Object.values(S.dados).some(d => d.estado === "de
 async function getJSON(url, params = {}) {
   const u = new URL(url);
   Object.entries({ f: "json", ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
-  const r = await fetch(u.toString());
-  if (!r.ok) throw new Error(`HTTP ${r.status} em ${url}`);
+  const onde = url.replace(/^.*\/services\//, "").replace(/service_([0-9a-f]{6})[0-9a-f]+/, "service_$1…");
+  let r;
+  try { r = await fetch(u.toString()); }
+  catch (e) { throw new Error(`Sem resposta do serviço (${onde}): sem rede ou pedido bloqueado pelo navegador`); }
+  if (!r.ok) throw new Error(`HTTP ${r.status} em ${onde}`);
   const j = await r.json();
-  if (j.error) throw new Error(j.error.message + (j.error.code === 499 || j.error.code === 403 ? " (o serviço não está partilhado publicamente)" : ""));
+  if (j.error) {
+    const c = j.error.code, det = (j.error.details || []).filter(Boolean).join("; ");
+    const motivo = c === 499 || c === 498 || c === 403 || c === 401 ? "o serviço não está partilhado publicamente (exige sessão)"
+      : c === 400 && /not found|does not exist|invalid url/i.test(j.error.message + det) ? "o endereço não existe (serviço apagado ou republicado com outro endereço)" : "";
+    throw new Error(`${j.error.message || "Erro"} [código ${c}] em ${onde}${det ? " — " + det : ""}${motivo ? ": " + motivo : ""}`);
+  }
   return j;
 }
 export function partesURL(url) {
@@ -144,11 +158,19 @@ async function lerCamada(url, regra) {
   const datas = new Set((meta.fields || []).filter(x => x.type === "esriFieldTypeDate").map(x => x.name.toLowerCase()));
   const passo = Math.min(meta.maxRecordCount || 1000, 2000);
   const feats = [];
-  for (let off = 0; off < 200000; off += passo) {
-    if (where === "1=0") break;
-    const j = await getJSON(url + "/query", { where, outFields: "*", returnGeometry: "true", outSR: "4326", resultOffset: off, resultRecordCount: passo });
+  const temGeo = meta.type !== "Table" && !!meta.geometryType;
+  const pedido = off => getJSON(url + "/query", temGeo
+    ? { where, outFields: "*", returnGeometry: "true", outSR: "4326", geometryPrecision: 6, returnZ: "false", returnM: "false", resultOffset: off, resultRecordCount: passo }
+    : { where, outFields: "*", returnGeometry: "false", resultOffset: off, resultRecordCount: passo });
+  if (where !== "1=0") {
+    const j = await pedido(0);
     feats.push(...(j.features || []));
-    if (!j.exceededTransferLimit && (j.features || []).length < passo) break;
+    if (j.exceededTransferLimit || (j.features || []).length >= passo) {
+      // camada grande: pede o total e descarrega as páginas restantes em grupos de 4
+      const tot = Math.min((await getJSON(url + "/query", { where, returnCountOnly: "true" })).count || 0, 200000);
+      const offs = []; for (let o = passo; o < tot; o += passo) offs.push(o);
+      for (let i = 0; i < offs.length; i += 4) (await Promise.all(offs.slice(i, i + 4).map(pedido))).forEach(r => feats.push(...(r.features || [])));
+    }
   }
   const lista = feats.map(ft => {
     const a = {};
@@ -169,7 +191,9 @@ function esriParaGeo(g) {
 async function lerArcGIS(ds, f) {
   const insp = await inspeccionar(ds, f);
   const tabelas = {};
-  for (const t of tabelasDe(ds)) tabelas[t] = insp.mapa[t] ? await lerCamada(insp.mapa[t].url, t === "main" ? campos => regraValidacao(ds, campos) : null) : [];
+  await Promise.all(tabelasDe(ds).map(async t => {
+    tabelas[t] = insp.mapa[t] ? await lerCamada(insp.mapa[t].url, t === "main" ? campos => regraValidacao(ds, campos) : null) : [];
+  }));
   const validacao = tabelas.main.validacao || null;
   // ligar filhos aos pais (parentglobalid → globalid)
   const porGid = {};

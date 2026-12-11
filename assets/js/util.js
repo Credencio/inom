@@ -189,3 +189,24 @@ export const lerFicheiro = (f, como = "dataURL") => new Promise((res, rej) => {
   const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej;
   if (como === "texto") r.readAsText(f); else if (como === "buffer") r.readAsArrayBuffer(f); else r.readAsDataURL(f);
 });
+
+/* ---------- bibliotecas pesadas, carregadas só quando são precisas ---------- */
+const LIBS = {
+  XLSX: ["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
+  jspdf: ["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js", "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"],
+  JSZip: ["assets/vendor/jszip.min.js"]
+};
+const pedidosScript = {};
+function script(src) {
+  return pedidosScript[src] ||= new Promise((ok, falha) => {
+    const el = document.createElement("script"); el.src = src; el.async = false;
+    el.onload = ok; el.onerror = () => { delete pedidosScript[src]; falha(new Error("não foi possível carregar " + src.split("/").pop())); };
+    document.head.append(el);
+  });
+}
+export async function precisa(nome) {
+  const pronto = () => nome === "jspdf" ? !!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) : !!window[nome];
+  if (pronto()) return true;
+  try { for (const u of LIBS[nome]) await script(u); } catch (e) { console.warn(e); }
+  return pronto();
+}

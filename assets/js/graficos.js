@@ -1,6 +1,6 @@
 // Gráficos (ECharts) com alternância gráfico ↔ tabela e exportação JPG/Excel; mapas (Leaflet); tabelas de dados
 import { S, corDs, nomeDs, DATASETS } from "./estado.js";
-import { h, icone, fmtNum, fmtData, download, toCSV, toast, norm, contar, esc } from "./util.js";
+import { h, icone, fmtNum, fmtData, download, toCSV, toast, norm, contar, esc, precisa } from "./util.js";
 import { t } from "./i18n.js";
 import { alternarCruz, limparCruz } from "./dados.js";
 import { agregar, indicador, registos, linhaLegivel, rotuloCampo, rotuloValor, tabelasDe, rotuloTabela, camposDe } from "./dados.js";
@@ -161,9 +161,9 @@ function exportarJPG(b, chart, modo) {
   if (!url) return toast(t("Não foi possível gerar a imagem."), "erro");
   fetch(url).then(r => r.blob()).then(bl => download(nomeFicheiro(b.titulo) + ".jpg", bl));
 }
-function exportarDadosGrafico(b) {
+async function exportarDadosGrafico(b) {
   const { cab, linhas } = dadosDoGrafico(b);
-  if (window.XLSX) {
+  if (await precisa("XLSX")) {
     const ws = window.XLSX.utils.aoa_to_sheet([cab, ...linhas]);
     const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, "Dados");
     window.XLSX.writeFile(wb, nomeFicheiro(b.titulo) + ".xlsx");
@@ -289,9 +289,9 @@ export function renderTabelaDados(b) {
         h("button", { class: "btn-icone", disabled: pagina === 0, "aria-label": t("Anterior"), onclick: () => { pagina--; desenhar(); } }, icone("esquerda", 18)),
         h("span", {}, `${pagina + 1} / ${np}`),
         h("button", { class: "btn-icone", disabled: pagina >= np - 1, "aria-label": t("Seguinte"), onclick: () => { pagina++; desenhar(); } }, icone("direita", 18))),
-      b.descarregar !== false ? h("button", { class: "btn pequeno", onclick: () => {
+      b.descarregar !== false ? h("button", { class: "btn pequeno", onclick: async () => {
         const rows = registos(ds, tab).map(r => linhaLegivel(r));
-        if (window.XLSX) { const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "Dados"); window.XLSX.writeFile(wb, `${ds}_${tab}.xlsx`); }
+        if (await precisa("XLSX")) { const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, window.XLSX.utils.json_to_sheet(rows), "Dados"); window.XLSX.writeFile(wb, `${ds}_${tab}.xlsx`); }
         else download(`${ds}_${tab}.csv`, toCSV(rows), "text/csv");
       } }, icone("baixar", 16), " Excel") : null);
   };

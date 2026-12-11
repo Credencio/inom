@@ -107,9 +107,20 @@ export function desenharPagina({ manterScroll = false } = {}) {
 function actualizarDados() { document.querySelectorAll("#conteudo .bloco > *").forEach(el => { if (typeof el._actualizar === "function") el._actualizar(); else el.querySelectorAll("*").forEach(x => typeof x._actualizar === "function" && x._actualizar()); }); }
 document.addEventListener("filtros", actualizarDados);
 
+// ECharts e Leaflet carregam em paralelo com os dados; espera-se por eles (ou pelo fim do carregamento da página) antes de desenhar
+function graficasProntas() {
+  if ((window.echarts && window.L) || document.readyState === "complete") return Promise.resolve();
+  return new Promise(ok => {
+    const fim = () => { clearInterval(iv); clearTimeout(to); ok(); };
+    const iv = setInterval(() => { if (window.echarts && window.L) fim(); }, 50);
+    const to = setTimeout(fim, 20000);
+    window.addEventListener("load", fim, { once: true });
+  });
+}
 export async function recarregarDados() {
   dadosProntos = false; desenharPagina({ manterScroll: true });
   try { await carregarDados(); } catch (e) { console.error(e); toast(t("Erro ao carregar os dados: ") + e.message, "erro", 8000); }
+  await graficasProntas();
   dadosProntos = true; desenharPagina({ manterScroll: true });
 }
 
@@ -123,7 +134,7 @@ async function iniciar() {
   if (S.cfg.site.bilingue === false) setLang(S.cfg.site.idiomaPadrao || "pt");
   desenharMoldura();
   if (S.local) toast(t("Aberto como ficheiro local: para ver os dados reais e publicar, use o site no GitHub Pages."), "aviso", 7000);
-  if (!window.echarts || !window.L) setTimeout(() => { if (!window.echarts || !window.L) toast(t("Sem ligação à internet: os gráficos aparecem como tabelas e os mapas não carregam."), "aviso", 8000); }, 1500);
+  graficasProntas().then(() => setTimeout(() => { if (!window.echarts || !window.L) toast(t("Sem ligação à internet: os gráficos aparecem como tabelas e os mapas não carregam."), "aviso", 8000); }, 100));
   let ultimo = "";
   window.addEventListener("hashchange", () => {
     const [, pid] = location.hash.replace(/^#/, "").split("/");

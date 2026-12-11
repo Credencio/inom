@@ -221,7 +221,7 @@ const R = {
       const D = S.dados[ds] || {}, f = S.cfg.dados.fontes[ds];
       const estado = { demo: [t("Dados de demonstração"), "aviso"], arcgis: [t("Ligado ao Feature Service"), "ok"], erro: [t("Erro na ligação"), "erro"], vazio: [t("Sem ligação"), "neutro"] }[D.estado] || [t("A carregar"), "neutro"];
       const n = (D.tabelas?.main || []).length;
-      return h("tr", {}, h("td", {}, h("strong", {}, nomeDs(ds))), h("td", {}, h("span", { class: "pilula " + estado[1] }, estado[0])), h("td", { class: "num" }, String(n)), h("td", { class: "suave" }, D.erro || (f.url ? f.url.replace(/^https:\/\//, "").slice(0, 60) + "…" : "—")));
+      return h("tr", {}, h("td", {}, h("strong", {}, nomeDs(ds))), h("td", {}, h("span", { class: "pilula " + estado[1], title: D.erro || "" }, estado[0])), h("td", { class: "num" }, String(n)), h("td", { class: D.erro ? "erro" : "suave" }, D.erro || (f.url ? f.url.replace(/^https:\/\//, "").slice(0, 60) + "…" : "—")));
     });
     return h("div", {}, cabecalho(b), b.intro ? html(b.intro) : null, h("div", { class: "tabela-scroll" }, h("table", { class: "tabela" }, h("thead", {}, h("tr", {}, ["Ficha", "Estado", "Registos", "Fonte"].map(x => h("th", {}, t(x))))), h("tbody", {}, linhas))));
   },

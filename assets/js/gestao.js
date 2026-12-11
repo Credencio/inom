@@ -1,6 +1,6 @@
 // Gestão do portal: muda tudo sem programar. Rascunho guardado no navegador; publicar grava no GitHub.
 import { S, DATASETS, nomeDs, guardarRascunho, descartarRascunho, marcarPublicado, completar } from "./estado.js";
-import { h, icone, ICONES, toast, modal, confirmar, debounce, slug, uid, clone, download, lerFicheiro, hoje, norm, esc } from "./util.js";
+import { h, icone, ICONES, toast, modal, confirmar, debounce, slug, uid, clone, download, lerFicheiro, hoje, norm, esc, precisa } from "./util.js";
 import { BLOCOS, IMAGENS, imgURL } from "./blocos.js";
 import { camposDe, tabelasDe, rotuloTabela, VIRTUAIS, opcoes, inspeccionar, campo as campoSchema, privados, NIVEIS, campoNivel } from "./dados.js";
 import { desenharMoldura, desenharPagina, recarregarDados, aplicarTema } from "./app.js";
@@ -502,7 +502,7 @@ function vBackup(el) {
     res);
 }
 async function backup(res, incDados) {
-  if (!window.JSZip) return toast("A biblioteca ZIP não carregou.", "erro");
+  if (!(await precisa("JSZip"))) return toast("A biblioteca ZIP não carregou.", "erro");
   const zip = new window.JSZip(); const log = [];
   res.textContent = "A juntar os ficheiros…";
   try {
@@ -542,6 +542,7 @@ function restaurar(res) {
         S.cfg = completar(cfg); alterou({ estrutura: true }); res.innerHTML = ""; res.append(h("p", { class: "ok" }, "Configuração restaurada como rascunho. Reveja e publique."));
         return;
       }
+      if (!(await precisa("JSZip"))) throw new Error("a biblioteca ZIP não carregou");
       const zip = await window.JSZip.loadAsync(await lerFicheiro(f, "buffer"));
       const cfgF = zip.file("config/portal.json"); if (!cfgF) throw new Error("o ZIP não tem config/portal.json");
       S.cfg = completar(JSON.parse(await cfgF.async("string")));

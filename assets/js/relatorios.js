@@ -1,6 +1,6 @@
 // Relatórios: PDF e Excel analisados (gráficos, tabelas, indicadores) e dados completos (Excel e CSV)
 import { S, DATASETS, nomeDs, corDs } from "./estado.js";
-import { h, icone, toast, fmtNum, download, toCSV, hoje, norm } from "./util.js";
+import { h, icone, toast, fmtNum, download, toCSV, hoje, norm, precisa } from "./util.js";
 import { registos, linhaLegivel, tabelasDe, rotuloTabela, indicador, valoresFiltro, algumDemo } from "./dados.js";
 import { dadosDoGrafico, imagemGrafico } from "./graficos.js";
 import { t, tr, loc, getLang, setLang } from "./i18n.js";
@@ -71,14 +71,14 @@ export function montarRelatorios(el, b) {
 
 /* ---------- Excel ---------- */
 const nomeFolha = (s, usados) => { let n = String(s).replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim() || "Folha"; let i = 2; while (usados.has(n)) n = n.slice(0, 28) + " " + i++; usados.add(n); return n; };
-function precisaXLSX() { if (!window.XLSX) throw new Error(t("a biblioteca de Excel não carregou (verifique a ligação à internet)")); return window.XLSX; }
+async function precisaXLSX() { if (!(await precisa("XLSX"))) throw new Error(t("a biblioteca de Excel não carregou (verifique a ligação à internet)")); return window.XLSX; }
 const agora = () => new Date().toLocaleString(getLang() === "en" ? "en-GB" : "pt-PT");
 function folhaLeiaMe(sel, titulo, extra = []) {
   return [[t("Portal"), tr(S.cfg.site.nome)], [t("Relatório"), titulo], [t("Gerado em"), agora()], [t("Filtros"), textoFiltros()],
     [t("Fichas"), sel.map(nomeDs).join(", ")], ...(algumDemo() ? [[t("ATENÇÃO"), t("Contém dados fictícios de demonstração (fichas ainda sem Feature Service).")]] : []), ...extra];
 }
 async function excelAnalisado(sel, { titulo }) {
-  const X = precisaXLSX(), wb = X.utils.book_new(), usados = new Set();
+  const X = await precisaXLSX(), wb = X.utils.book_new(), usados = new Set();
   X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(folhaLeiaMe(sel, titulo)), nomeFolha(t("Leia-me"), usados));
   const res = [[t("Ficha"), t("Registos"), t("Província(s)"), t("Primeiro ano"), t("Último ano")]];
   for (const ds of sel) { const rs = registos(ds, "main"); const anos = rs.map(r => r.v?._ano).filter(Boolean).sort(); res.push([nomeDs(ds), rs.length, new Set(rs.flatMap(r => [].concat(r.v?._provincia || []))).size, anos[0] || "", anos.at(-1) || ""]); }
@@ -94,7 +94,7 @@ async function excelAnalisado(sel, { titulo }) {
   X.writeFile(wb, `${getLang() === "en" ? "analysed_report" : "relatorio_analisado"}_${hoje()}.xlsx`);
 }
 async function excelCompleto(sel, { titulo, rotulos }) {
-  const X = precisaXLSX(), wb = X.utils.book_new(), usados = new Set();
+  const X = await precisaXLSX(), wb = X.utils.book_new(), usados = new Set();
   const conteudo = [];
   const folhas = [];
   for (const ds of sel) for (const tb of tabelasDe(ds)) {
@@ -108,7 +108,7 @@ async function excelCompleto(sel, { titulo, rotulos }) {
   X.writeFile(wb, `${getLang() === "en" ? "complete_data" : "dados_completos"}_${hoje()}.xlsx`);
 }
 async function csvCompleto(sel, { rotulos }) {
-  if (!window.JSZip) throw new Error(t("a biblioteca ZIP não carregou"));
+  if (!(await precisa("JSZip"))) throw new Error(t("a biblioteca ZIP não carregou"));
   const zip = new window.JSZip();
   zip.file(getLang() === "en" ? "README.csv" : "LEIA-ME.csv", toCSV(folhaLeiaMe(sel, t("Dados completos")).map(([a, b]) => ({ campo: a, valor: b })), ["campo", "valor"]));
   for (const ds of sel) for (const tb of tabelasDe(ds)) {
@@ -137,7 +137,7 @@ async function logoRelatorio() {
   return l;
 }
 async function pdfAnalisado(sel, { titulo }) {
-  if (!window.jspdf) throw new Error(t("a biblioteca de PDF não carregou (verifique a ligação à internet)"));
+  if (!(await precisa("jspdf"))) throw new Error(t("a biblioteca de PDF não carregou (verifique a ligação à internet)"));
   const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
   const W = 210, M = 16, prim = hexRGB(S.cfg.site.cores.primaria), dest = hexRGB(S.cfg.site.cores.destaque);
   const logo = await logoRelatorio();
