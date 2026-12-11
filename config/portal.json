@@ -8,20 +8,6 @@
   "subtitulo": "",
   "logo": "assets/img/inom.png",
   "favicon": "assets/img/inom.png",
-  "idiomaPadrao": "pt",
-  "bilingue": true,
-  "logoRelatorio": "assets/img/inom.png",
-  "apoiosTitulo": {
-   "pt": "Desenvolvido com apoio de",
-   "en": "Developed with support from"
-  },
-  "apoios": [
-   {
-    "nome": "Likhulu",
-    "logo": "assets/img/likhulu.png",
-    "link": ""
-   }
-  ],
   "fonteTitulos": "Fraunces",
   "fonteTexto": "Inter",
   "cores": {
@@ -41,7 +27,21 @@
     "link": "https://survey123.arcgis.com"
    }
   ],
-  "aviso": ""
+  "aviso": "",
+  "idiomaPadrao": "pt",
+  "bilingue": true,
+  "logoRelatorio": "assets/img/inom.png",
+  "apoiosTitulo": {
+   "pt": "Desenvolvido com apoio de",
+   "en": "Developed with support from"
+  },
+  "apoios": [
+   {
+    "nome": "Likhulu",
+    "logo": "assets/img/likhulu.png",
+    "link": "https://likhulu.org.mz/"
+   }
+  ]
  },
  "paginas": [
   {
