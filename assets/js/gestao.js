@@ -388,7 +388,7 @@ function vValidacao(el) {
   const vd = S.cfg.dados.validacao;
   el.append(h("div", { class: "g-caixa" }, h("p", {}, "Cada ficha tem um campo de estado por nível de validação (distrital, provincial e nacional). O portal só mostra um registo se ele estiver ",
     h("strong", {}, "«validado» em todos os níveis escolhidos"), " abaixo. As partes repetidas (quadrículas, espécies, medições…) seguem sempre o seu registo principal.")),
-    editor({ k: "activa", rotulo: "Mostrar só registos validados", tipo: "bool" }, vd, {}),
+    editor({ k: "activa", rotulo: "Mostrar só registos validados (desligado: o portal mostra todos os registos)", tipo: "bool" }, vd, {}),
     editor({ k: "niveis", rotulo: "Níveis exigidos para um registo ser considerado válido", tipo: "multi", opcoes: NOME_NIVEL }, vd, {}),
     h("p", { class: "suave" }, "Por agora basta o nível nacional. Quando os distritos e as províncias começarem a validar, marque também esses níveis: o portal passa a exigir a aprovação em todos."),
     editor({ k: "semCampos", rotulo: "Fichas que ainda não têm os campos dos níveis escolhidos", tipo: "select",

@@ -70,7 +70,7 @@ export function completar(cfg) {
   cfg.dados.demo = cfg.dados.demo !== false;
   cfg.dados.privados = cfg.dados.privados || [];
   // validação em níveis: o portal só mostra registos aprovados nos níveis escolhidos
-  const vd = cfg.dados.validacao = Object.assign({ activa: true, niveis: ["nacional"], semCampos: "todos", valor: "validado" }, cfg.dados.validacao || {});
+  const vd = cfg.dados.validacao = Object.assign({ activa: false, niveis: ["nacional"], semCampos: "todos", valor: "validado" }, cfg.dados.validacao || {});
   vd.campos = Object.assign({ distrital: "estado_distrital", provincial: "estado_provincial", nacional: "estado_nacional" }, vd.campos || {});
   vd.porFicha = Object.assign({ entidades: { nacional: "estado_entidade" } }, vd.porFicha || {});
   cfg.github = Object.assign({ owner: "", repo: "", branch: "main" }, cfg.github || {});

@@ -76,4 +76,4 @@ O site usa o ficheiro único `assets/js/portal.js`. Depois de mudar algo em `ass
 
 Cada ficha de campo tem um grupo oculto «Validação do registo» com um estado por nível: `estado_distrital`, `estado_provincial` e `estado_nacional` (pendente / validado / rejeitado), mais quem validou, a data e observações. A ficha de Entidades e Técnicos usa `estado_entidade` como nível nacional.
 
-O portal só lê registos com o valor `validado` em todos os níveis escolhidos em **Gestão › Validação dos dados**. Por defeito exige apenas o nível nacional. Quando os distritos e as províncias começarem a validar, o gestor marca esses níveis e publica. As partes repetidas seguem sempre o registo principal.
+Por defeito a validação está desligada e o portal mostra todos os registos. Quando o gestor a liga em **Gestão › Validação dos dados**, o portal só lê registos com o valor `validado` em todos os níveis escolhidos (de início, só o nacional). Quando os distritos e as províncias começarem a validar, o gestor marca esses níveis e publica. As partes repetidas seguem sempre o registo principal.

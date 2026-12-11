@@ -3423,7 +3423,7 @@ window.PORTAL_CONFIG={
       }
     },
     "validacao": {
-      "activa": true,
+      "activa": false,
       "niveis": [
         "nacional"
       ],
