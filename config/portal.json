@@ -3374,44 +3374,44 @@
      "pt": "Viveiros",
      "en": "Nurseries"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_7e7ec269cd5148c5ba7358e457c7c170/FeatureServer",
     "tabelas": {
      "registo_especies": {}
     },
-    "cor": ""
+    "cor": "",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_5e224708c4a6417b80e9600683fb7b4a/FeatureServer"
    },
    "degradadas": {
     "nome": {
      "pt": "Áreas degradadas",
      "en": "Degraded areas"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_0db6856121e242cca8d472670897b6cc/FeatureServer",
     "tabelas": {
      "executores_rpt": {},
      "financiadores_rpt": {}
     },
-    "cor": ""
+    "cor": "",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_b4ae755c58ce4f248f5d94e633bc950d/FeatureServer"
    },
    "restauracao": {
     "nome": {
      "pt": "Restauração",
      "en": "Restoration"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_da6c42286c9341aba3c044afa708f1b7/FeatureServer",
     "tabelas": {
      "partes_interessadas_rpt": {},
      "partes_executoras_rpt": {},
      "material_vegetal": {},
      "financiadores_grp": {}
     },
-    "cor": ""
+    "cor": "",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_b4ae755c58ce4f248f5d94e633bc950d/FeatureServer"
    },
    "monitoria": {
     "nome": {
      "pt": "Monitoria",
      "en": "Monitoring"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_1cd8b81044004a4fb2d5c2b2b202fc17/FeatureServer",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_7dad7bd2d1a442579f3969299fd83096/FeatureServer",
     "tabelas": {
      "parcelas": {},
      "especie_q": {},
@@ -3425,7 +3425,7 @@
      "pt": "Levantamento ecológico",
      "en": "Ecological survey"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_dd3fab85ae084f3cb313d0f1b41d8b4c/FeatureServer",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_62f2a86fd6a7418aa63ad5f9eb538dde/FeatureServer",
     "tabelas": {
      "registro_plot": {},
      "Medicoes": {},
@@ -3439,7 +3439,7 @@
      "pt": "Ervas marinhas",
      "en": "Seagrass"
     },
-    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_0d028e7a203b465fb974f3f9ee9f58b4/FeatureServer",
+    "url": "https://services8.arcgis.com/Yb7xytb4Ff2eEN6Y/arcgis/rest/services/service_3051663024ac4f5bb6f1f26f867e63c7/FeatureServer",
     "tabelas": {
      "dominancia": {},
      "gestores_rpt": {},
