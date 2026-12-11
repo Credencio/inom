@@ -7,7 +7,7 @@ import { gerarDemo } from "./demo.js";
 const VAZIO = "__vazio__";
 const PRIVADOS_PADRAO = ["codigo_tecnico", "nome_digitalizador", "tec_utilizador", "utilizador_sessao", "tecnico_valido", "utilizador_arcgis",
   "telefone_tecnico", "email_tecnico", "nome_tecnico", "telefone_entidade", "email_entidade", "email", "contacto_entidade_responsavel",
-  "responsavel_nome", "endereco", "obs_gestor", "creator", "editor", "creationdate", "editdate", "created_user", "last_edited_user",
+  "responsavel_nome", "endereco", "obs_gestor", "validador_distrital", "validador_provincial", "validador_nacional", "obs_validacao_distrital", "obs_validacao_provincial", "obs_validacao_nacional", "creator", "editor", "creationdate", "editdate", "created_user", "last_edited_user",
   "created_date", "last_edited_date", "globalid", "parentglobalid", "objectid", "fid", "shape__area", "shape__length"];
 
 /* ---------- esquema ---------- */
