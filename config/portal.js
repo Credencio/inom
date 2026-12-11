@@ -2,13 +2,10 @@ window.PORTAL_CONFIG={
  "versao": 1,
  "site": {
   "nome": {
-   "pt": "Monitoria de Mangal e Ervas Marinhas",
-   "en": "Mangrove and Seagrass Monitoring"
+   "pt": "Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros",
+   "en": "National Data Management System for Coastal Ecosystems"
   },
-  "subtitulo": {
-   "pt": "Sistema de reporte · Moçambique",
-   "en": "Reporting system · Mozambique"
-  },
+  "subtitulo": "",
   "logo": "assets/img/inom.png",
   "favicon": "assets/img/inom.png",
   "idiomaPadrao": "pt",
@@ -35,8 +32,8 @@ window.PORTAL_CONFIG={
    "texto": "#1B2A26"
   },
   "rodape": {
-   "pt": "Sistema de reporte das fichas de campo de mangal e ervas marinhas. Os dados vêm das fichas Survey123 publicadas no ArcGIS Online.",
-   "en": "Reporting system for the mangrove and seagrass field forms. The data comes from the Survey123 forms published on ArcGIS Online."
+   "pt": "Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros: recolha, validação e reporte dos dados de mangal e ervas marinhas. Os dados vêm das fichas Survey123 publicadas no ArcGIS Online.",
+   "en": "National Data Management System for Coastal Ecosystems: collection, validation and reporting of mangrove and seagrass data. The data comes from the Survey123 forms published on ArcGIS Online."
   },
   "redes": [
    {
@@ -70,8 +67,8 @@ window.PORTAL_CONFIG={
         "en": "Mozambique · Coastal zone"
        },
        "titulo": {
-        "pt": "Monitoria de mangal e ervas marinhas",
-        "en": "Mangrove and seagrass monitoring"
+        "pt": "Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros",
+        "en": "National Data Management System for Coastal Ecosystems"
        },
        "subtitulo": {
         "pt": "Um só lugar para ver, analisar e descarregar os dados recolhidos no terreno pelas sete fichas do sistema: viveiros, áreas degradadas, restauração, monitoria, levantamento ecológico, ervas marinhas e entidades.",
@@ -2780,8 +2777,8 @@ window.PORTAL_CONFIG={
         "en": "The **analysed report** brings together the indicators and every dashboard chart, each with its table. The **complete data** includes every record of the chosen forms, with their related tables (repeats). Staff personal data is never included."
        },
        "tituloRelatorio": {
-        "pt": "Relatório de monitoria de mangal e ervas marinhas",
-        "en": "Mangrove and seagrass monitoring report"
+        "pt": "Relatório do Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros",
+        "en": "National Data Management System for Coastal Ecosystems report"
        }
       }
      ]
@@ -3290,8 +3287,8 @@ window.PORTAL_CONFIG={
         "en": "Let's protect mangroves and seagrass *together.*"
        },
        "intro": {
-        "pt": "Sistema de reporte das fichas de campo de mangal e ervas marinhas. Escreva-nos com dúvidas sobre as fichas, o registo de entidades, os códigos de técnico ou os dados.",
-        "en": "Reporting system for the mangrove and seagrass field forms. Write to us with questions about the forms, organisation registration, staff codes or the data."
+        "pt": "Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros. Escreva-nos com dúvidas sobre as fichas, o registo de entidades, os códigos de técnico ou os dados.",
+        "en": "National Data Management System for Coastal Ecosystems. Write to us with questions about the forms, organisation registration, staff codes or the data."
        },
        "imagem": "https://commons.wikimedia.org/wiki/Special:FilePath/Mozambique_Mangroves.jpg?width=1800",
        "credito": {
@@ -3358,7 +3355,7 @@ window.PORTAL_CONFIG={
   }
  ],
  "dados": {
-  "demo": true,
+  "demo": false,
   "privados": [],
   "fontes": {
    "entidades": {
@@ -3366,7 +3363,7 @@ window.PORTAL_CONFIG={
      "pt": "Entidades",
      "en": "Organisations"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_96452b5f56e74866863b2ba120d3e2d3/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3375,7 +3372,7 @@ window.PORTAL_CONFIG={
      "pt": "Viveiros",
      "en": "Nurseries"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_7e7ec269cd5148c5ba7358e457c7c170/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3384,7 +3381,7 @@ window.PORTAL_CONFIG={
      "pt": "Áreas degradadas",
      "en": "Degraded areas"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_0db6856121e242cca8d472670897b6cc/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3393,7 +3390,7 @@ window.PORTAL_CONFIG={
      "pt": "Restauração",
      "en": "Restoration"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_da6c42286c9341aba3c044afa708f1b7/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3402,7 +3399,7 @@ window.PORTAL_CONFIG={
      "pt": "Monitoria",
      "en": "Monitoring"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_1cd8b81044004a4fb2d5c2b2b202fc17/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3411,7 +3408,7 @@ window.PORTAL_CONFIG={
      "pt": "Levantamento ecológico",
      "en": "Ecological survey"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_dd3fab85ae084f3cb313d0f1b41d8b4c/FeatureServer",
     "tabelas": {},
     "cor": ""
    },
@@ -3420,7 +3417,7 @@ window.PORTAL_CONFIG={
      "pt": "Ervas marinhas",
      "en": "Seagrass"
     },
-    "url": "",
+    "url": "https://services-eu1.arcgis.com/7bcqzkVoQaSMzsRG/arcgis/rest/services/service_0d028e7a203b465fb974f3f9ee9f58b4/FeatureServer",
     "tabelas": {},
     "cor": ""
    }

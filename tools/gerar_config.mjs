@@ -25,7 +25,7 @@ const FORM_FICHAS = ["entidades", "viveiros", "degradadas", "restauracao", "moni
 const cfg = {
   versao: 1,
   site: {
-    nome: bi("Monitoria de Mangal e Ervas Marinhas", "Mangrove and Seagrass Monitoring"), subtitulo: bi("Sistema de reporte · Moçambique", "Reporting system · Mozambique"), logo: "assets/img/inom.png", favicon: "assets/img/inom.png",
+    nome: bi("Sistema Nacional de Gestão de Dados sobre Ecossistemas Costeiros", "National Data Management System for Coastal Ecosystems"), subtitulo: "", logo: "assets/img/inom.png", favicon: "assets/img/inom.png",
     idiomaPadrao: "pt", bilingue: true, logoRelatorio: "assets/img/inom.png",
     apoiosTitulo: bi("Desenvolvido com apoio de", "Developed with support from"), apoios: [{ nome: "Likhulu", logo: "assets/img/likhulu.png", link: "" }],
     fonteTitulos: "Fraunces", fonteTexto: "Inter",
