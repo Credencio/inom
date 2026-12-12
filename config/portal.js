@@ -3210,28 +3210,61 @@ window.PORTAL_CONFIG={
               "id": "tf",
               "tipo": "texto",
               "titulo": {
-                "pt": "Validação das entidades e dos técnicos",
-                "en": "Validation of organisations and staff"
+                "pt": "Como funciona a validação",
+                "en": "How validation works"
               },
               "texto": {
-                "pt": "Os registos de entidades e técnicos entram como **pendentes**. A equipa de gestão confirma os dados e muda o estado para **validado**, **rejeitado** ou **suspenso**. Depois da validação, o notebook atribui os códigos e as fichas passam a aceitar os técnicos.\n\nA aplicação abaixo exige entrar com uma conta ArcGIS com permissão de gestão.",
-                "en": "Organisation and staff registrations arrive as **pending**. The management team checks the data and changes the status to **validated**, **rejected** or **suspended**. After validation, the notebook assigns the codes and the forms start accepting the staff.\n\nThe app below requires signing in with an ArcGIS account that has management rights."
+                "pt": "A validação faz-se em três aplicações, uma por separador:\n\n- **Entidades e técnicos:** a gestão confirma os registos de entidades e técnicos e muda o estado para **validado**, **rejeitado** ou **suspenso**. Depois disso, o notebook atribui os códigos e as fichas passam a aceitar os técnicos.\n- **Validação provincial:** cada validador provincial introduz o seu código de acesso e revê os registos da sua província.\n- **Validação nacional:** a gestão nacional revê todos os registos e dá a aprovação final.\n\nAs aplicações exigem entrar com uma conta ArcGIS com permissão. Se a entrada não aparecer dentro do portal, use o botão «Abrir numa nova janela».",
+                "en": "Validation takes place in three apps, one per tab:\n\n- **Organisations and staff:** management checks organisation and staff registrations and sets their status to **validated**, **rejected** or **suspended**. The notebook then assigns the codes and the forms start accepting the staff.\n- **Provincial validation:** each provincial validator enters their access code and reviews the records of their province.\n- **National validation:** national management reviews all records and gives final approval.\n\nThe apps require signing in with an ArcGIS account with permission. If the sign-in does not appear inside the portal, use the «Open in a new window» button."
               }
             },
             {
-              "id": "ig",
-              "tipo": "incorporar",
+              "id": "iv",
+              "tipo": "incorporar_abas",
               "titulo": {
-                "pt": "Aplicação de validação",
-                "en": "Validation app"
+                "pt": "Aplicações de validação",
+                "en": "Validation apps"
               },
-              "url": "",
               "altura": 820,
               "botaoAbrir": true,
-              "aviso": {
-                "pt": "Ainda não foi colocado o endereço da aplicação de validação. Na Gestão › Páginas › Área técnica › Validação, cole o link do ArcGIS Experience Builder.",
-                "en": "The validation app address has not been set yet. In Management › Pages › Technical area › Validation, paste the ArcGIS Experience Builder link."
-              }
+              "itens": [
+                {
+                  "titulo": {
+                    "pt": "Entidades e técnicos",
+                    "en": "Organisations and staff"
+                  },
+                  "icone": "pessoas",
+                  "url": "",
+                  "descricao": {
+                    "pt": "",
+                    "en": ""
+                  }
+                },
+                {
+                  "titulo": {
+                    "pt": "Validação provincial",
+                    "en": "Provincial validation"
+                  },
+                  "icone": "mapa",
+                  "url": "",
+                  "descricao": {
+                    "pt": "Introduza o código de acesso provincial que recebeu. Só aparecem os registos da sua província.",
+                    "en": "Enter the provincial access code you received. Only the records of your province are shown."
+                  }
+                },
+                {
+                  "titulo": {
+                    "pt": "Validação nacional",
+                    "en": "National validation"
+                  },
+                  "icone": "escudo",
+                  "url": "",
+                  "descricao": {
+                    "pt": "Validação final dos registos de todas as províncias, pela gestão nacional.",
+                    "en": "Final validation of the records of all provinces, by national management."
+                  }
+                }
+              ]
             }
           ]
         },

@@ -115,6 +115,12 @@ export const BLOCOS = {
       { k: "itens", rotulo: "Formulários", tipo: "lista", item: [{ k: "titulo", rotulo: "Nome", tipo: "texto" }, { k: "descricao", rotulo: "Descrição", tipo: "texto" }, { k: "link", rotulo: "Link do Survey123 (abre na aplicação de campo)", tipo: "url", ajuda: "Ex.: https://survey123.arcgis.app/?itemID=… (também aceita só o ID do formulário)" }, { k: "imagem", rotulo: "Imagem", tipo: "imagem" }, { k: "icone", rotulo: "Ícone", tipo: "icone" }, { k: "web", rotulo: "Permitir abrir no navegador", tipo: "bool" }, { k: "etiqueta", rotulo: "Etiqueta (ex.: Restauração)", tipo: "texto" }],
         novo: () => ({ titulo: "Nova ficha", link: "https://survey123.arcgis.app/?itemID=", web: true, icone: "telemovel" }) }],
     novo: () => ({ titulo: "Formulários", qr: true, itens: [] }) },
+  incorporar_abas: { nome: "Várias páginas incorporadas, em separadores", icone: "externo", desc: "Separadores, cada um com uma aplicação incorporada (ex.: validação provincial e nacional no ArcGIS Experience)",
+    campos: [{ k: "titulo", rotulo: "Título", tipo: "texto" }, { k: "descricao", rotulo: "Descrição", tipo: "md" },
+      { k: "altura", rotulo: "Altura (px)", tipo: "numero", min: 300, max: 2000 }, { k: "botaoAbrir", rotulo: "Botão «abrir numa nova janela»", tipo: "bool" },
+      { k: "itens", rotulo: "Separadores", tipo: "lista", item: [{ k: "titulo", rotulo: "Nome do separador", tipo: "texto" }, { k: "icone", rotulo: "Ícone", tipo: "icone" }, { k: "descricao", rotulo: "Texto por cima da aplicação", tipo: "md" }, { k: "url", rotulo: "Endereço (https://…)", tipo: "url" }, { k: "altura", rotulo: "Altura própria (px, opcional)", tipo: "numero", min: 300, max: 2000 }],
+        novo: () => ({ titulo: "Novo separador", url: "" }) }],
+    novo: () => ({ titulo: "Aplicações", altura: 820, botaoAbrir: true, itens: [{ titulo: "Separador 1", url: "" }] }) },
   incorporar: { nome: "Página incorporada (ArcGIS Experience, etc.)", icone: "externo", desc: "Mostra outra página dentro do portal (ex.: validação no ArcGIS Experience)",
     campos: [{ k: "titulo", rotulo: "Título", tipo: "texto" }, { k: "descricao", rotulo: "Descrição", tipo: "md" }, { k: "url", rotulo: "Endereço (https://…)", tipo: "url" },
       { k: "altura", rotulo: "Altura (px)", tipo: "numero", min: 300, max: 2000 }, { k: "botaoAbrir", rotulo: "Botão «abrir numa nova janela»", tipo: "bool" }, { k: "aviso", rotulo: "Texto quando ainda não há endereço", tipo: "texto" }],
@@ -210,6 +216,34 @@ const R = {
       ok && b.botaoAbrir !== false ? h("a", { class: "btn contorno pequeno", href: b.url, target: "_blank", rel: "noopener" }, icone("externo", 16), " " + t("Abrir numa nova janela")) : null),
       ok ? h("iframe", { src: b.url, title: b.titulo || t("Página incorporada"), style: { height: (b.altura || 760) + "px" }, loading: "lazy", allow: "geolocation; fullscreen", referrerpolicy: "no-referrer-when-downgrade" })
         : h("div", { class: "vazio grande" }, icone("ligacao", 32), h("p", {}, b.aviso || t("Ainda não foi colocado o endereço desta página. Na Gestão, cole o link da aplicação (por exemplo, do ArcGIS Experience Builder)."))));
+  },
+  incorporar_abas(b) {
+    const itens = (b.itens || []).filter(x => x && !x.oculto);
+    const caixa = h("div", { class: "incorporar incorporar-abas" });
+    if (!itens.length) { caixa.append(h("div", { class: "vazio grande" }, icone("ligacao", 32), h("p", {}, t("Ainda não há separadores. Acrescente-os na Gestão.")))); return caixa; }
+    let chave = "sep-" + (b.id || b._orig?.id || ""), act = 0;
+    try { act = Math.min(Number(sessionStorage.getItem(chave)) || 0, itens.length - 1); } catch (e) {}
+    const barra = h("div", { class: "sub-abas", role: "tablist" });
+    const corpo = h("div", { class: "sub-abas-corpo" });
+    const paineis = [];   // cada aplicação só carrega quando o separador é aberto e fica carregada (mantém a sessão)
+    const abrir = i => {
+      act = i; try { sessionStorage.setItem(chave, String(i)); } catch (e) {}
+      [...barra.children].forEach((bt, k) => { bt.classList.toggle("activo", k === i); bt.setAttribute("aria-selected", k === i ? "true" : "false"); });
+      if (!paineis[i]) {
+        const it = itens[i], ok = /^https:\/\//.test(it.url || "");
+        paineis[i] = h("div", { class: "sub-aba-painel", role: "tabpanel" },
+          h("div", { class: "grafico-cab" }, h("div", {}, it.descricao ? html(it.descricao) : null),
+            ok && b.botaoAbrir !== false ? h("a", { class: "btn contorno pequeno", href: it.url, target: "_blank", rel: "noopener" }, icone("externo", 16), " " + t("Abrir numa nova janela")) : null),
+          ok ? h("iframe", { src: it.url, title: it.titulo || t("Página incorporada"), style: { height: (it.altura || b.altura || 820) + "px" }, allow: "geolocation; fullscreen", referrerpolicy: "no-referrer-when-downgrade" })
+             : h("div", { class: "vazio grande" }, icone("ligacao", 32), h("p", {}, t("Ainda não foi colocado o endereço desta aplicação. Na Gestão, abra este bloco e cole o link do ArcGIS Experience Builder no separador correspondente."))));
+        corpo.append(paineis[i]);
+      }
+      paineis.forEach((p, k) => p && (p.hidden = k !== i));
+    };
+    itens.forEach((it, i) => barra.append(h("button", { type: "button", role: "tab", onclick: () => abrir(i) }, it.icone ? icone(it.icone, 16) : null, it.titulo || t("Separador") + " " + (i + 1))));
+    caixa.append(h("div", { class: "grafico-cab" }, h("div", {}, b.titulo ? h("h3", {}, b.titulo) : null, b.descricao ? html(b.descricao) : null)), barra, corpo);
+    abrir(act);
+    return caixa;
   },
   contacto(b) { return contacto(b); },
   botoes(b) { return h("div", { class: "cta revela" }, h("div", {}, b.titulo ? h("h2", {}, b.titulo) : null, b.texto ? html(b.texto) : null), botoes(b.botoes)); },

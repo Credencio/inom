@@ -266,6 +266,12 @@ a.cartao:hover{transform:translateY(-4px);box-shadow:var(--sombra-forte)}
 
 /* ===== Incorporar ===== */
 .incorporar iframe{width:100%;border:0;border-radius:12px;background:#fff}
+.sub-abas{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--linha);margin:2px 0 14px}
+.sub-abas::-webkit-scrollbar{display:none}
+.sub-abas button{display:flex;align-items:center;gap:.4em;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:.65em 1.1em;font:500 .93rem var(--f-texto);color:var(--suave);cursor:pointer;white-space:nowrap}
+.sub-abas button:hover{color:var(--texto)}
+.sub-abas button.activo{color:var(--primaria);border-bottom-color:var(--primaria);font-weight:600}
+.sub-aba-painel .grafico-cab:empty{display:none}
 
 /* ===== Contacto ===== */
 .contacto{display:grid;grid-template-columns:1fr 1.1fr;gap:28px}

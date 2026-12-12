@@ -251,6 +251,7 @@ const MODELOS = {
   texto: ["Texto e imagens", () => ["hero", "texto_imagem", "cartoes"].map(t => ({ id: uid(), tipo: t, ...BLOCOS[t].novo() }))],
   documentos: ["Documentos", () => [{ id: uid(), tipo: "documentos", ...BLOCOS.documentos.novo() }]],
   incorporar: ["Página incorporada", () => [{ id: uid(), tipo: "incorporar", ...BLOCOS.incorporar.novo() }]],
+  incorporar_abas: ["Páginas incorporadas em separadores", () => [{ id: uid(), tipo: "incorporar_abas", ...BLOCOS.incorporar_abas.novo() }]],
   contacto: ["Contacto", () => [{ id: uid(), tipo: "contacto", ...BLOCOS.contacto.novo() }]],
   ficha: ["Dashboard de uma ficha (automático)", null]
 };
