@@ -11,3 +11,12 @@ await esbuild.build({ entryPoints: [raiz + "assets/js/app.js"], bundle: true, fo
 for (const [json, js, nome] of [["config/portal.json", "config/portal.js", "PORTAL_CONFIG"], ["data/schema.json", "data/schema.js", "PORTAL_SCHEMA"]])
   fs.writeFileSync(raiz + js, `window.${nome}=${fs.readFileSync(raiz + json, "utf8").trim()};\n`);
 console.log("assets/js/portal.js, config/portal.js e data/schema.js actualizados");
+
+// Carimbo de versão no index.html: o navegador descarrega sempre o código novo depois de cada actualização
+import crypto from "crypto";
+const carimbo = f => crypto.createHash("sha1").update(fs.readFileSync(raiz + f)).digest("hex").slice(0, 10);
+let idx = fs.readFileSync(raiz + "index.html", "utf8");
+for (const f of ["assets/js/portal.js", "assets/css/app.css"])
+  idx = idx.replace(new RegExp(f.replace(/[./]/g, "\\$&") + "(\\?v=[0-9a-f]+)?\"", "g"), `${f}?v=${carimbo(f)}"`);
+fs.writeFileSync(raiz + "index.html", idx);
+console.log("index.html com carimbo de versão");
