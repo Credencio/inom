@@ -84,7 +84,7 @@ export async function carregarDados() {
 const vazias = ds => Object.fromEntries(tabelasDe(ds).map(t => [t, []]));
 export const algumDemo = () => Object.values(S.dados).some(d => d.estado === "demo");
 
-async function getJSON(url, params = {}) {
+export async function getJSON(url, params = {}) {
   const u = new URL(url);
   Object.entries({ f: "json", ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
   const onde = url.replace(/^.*\/services\//, "").replace(/service_([0-9a-f]{6})[0-9a-f]+/, "service_$1…");
@@ -264,7 +264,7 @@ export function valor(r, nome) {
 }
 function passaGlobais(r) {
   const F = S.filtros, v = (r.raiz || r).v || {};
-  const em = (lista, x) => !lista.length || (Array.isArray(x) ? x.some(y => lista.includes(y)) : lista.includes(x));
+  const em = (lista, x) => !lista.length || (Array.isArray(x) ? x.some(y => lista.includes(String(y))) : lista.includes(String(x)));
   return em(F.provincia, v._provincia) && em(F.ano, v._ano) && em(F.entidade, v._entidade) && em(F.distrito, v._distrito);
 }
 function passaFiltro(r, f) {

@@ -7,13 +7,15 @@ import { desenharMoldura, desenharPagina, recarregarDados, aplicarTema } from ".
 import * as GH from "./github.js";
 import { blocosFicha } from "./auto.js";
 import { tr } from "./i18n.js";
+import { pedirSenha, temSenha, definirSenha, retirarSenha, terminarSessao, criptoDisponivel } from "./acesso.js";
 
 let painel, corpo, tituloEl, voltarBt, pilha = [];
 const abertos = new WeakSet();
 const FONTES = ["Fraunces", "Playfair Display", "Merriweather", "Lora", "DM Serif Display", "Space Grotesk", "Inter", "DM Sans", "Nunito Sans", "Public Sans", "Rubik", "Source Sans 3", "IBM Plex Sans", "Montserrat", "Poppins", "Work Sans"];
 
 /* ---------- painel ---------- */
-export function abrirGestao(seccao) {
+export async function abrirGestao(seccao) {
+  if (!(await pedirSenha())) return;
   if (!painel) criarPainel();
   painel.classList.add("aberto"); document.body.classList.add("com-gestao");
   pilha = [{ t: "Gestão do portal", f: vMenu }];
@@ -202,8 +204,9 @@ function editorLista(sp, obj, ctx) {
 
 /* ---------- vistas ---------- */
 function vMenu(el) {
-  const { pag } = (() => { const [, pid] = location.hash.replace(/^#/, "").split("/"); return { pag: S.cfg.paginas.find(p => p.id === pid) || S.cfg.paginas.find(p => !p.oculta) }; })();
+  const { pag } = (() => { const [, pid] = location.hash.replace(/^#/, "").split("?")[0].split("/"); return { pag: S.cfg.paginas.find(p => p.id === pid) || S.cfg.paginas.find(p => !p.oculta) }; })();
   const item = (ic, t, d, f) => h("button", { class: "g-menu-item", onclick: f }, h("span", { class: "g-menu-ic" }, icone(ic, 20)), h("span", {}, h("strong", {}, t), h("small", {}, d)), icone("direita", 16));
+  if (!temSenha()) el.append(h("div", { class: "g-caixa aviso" }, h("strong", {}, "O painel de Gestão não tem senha"), h("p", {}, "Qualquer visitante consegue abri-lo (embora só publique quem tiver o token do GitHub). Defina uma senha de administração."), h("div", { class: "g-linha" }, h("button", { class: "btn primario pequeno", onclick: () => ir("Senha da Gestão", vSenha) }, "Definir a senha"))));
   el.append(
     h("div", { class: "g-caixa " + (S.rascunho ? "aviso" : "ok") }, h("strong", {}, S.rascunho ? "Há alterações por publicar" : "O site está igual ao publicado"),
       h("p", {}, S.rascunho ? "As alterações já se vêem neste navegador. Para todos as verem, publique-as." : "Todas as alterações que fizer aparecem logo neste navegador, como rascunho."),
@@ -213,6 +216,8 @@ function vMenu(el) {
     item("menu", "Páginas e conteúdo", "Criar, ordenar, esconder e editar páginas, separadores e blocos", () => ir("Páginas e conteúdo", vPaginas)),
     item("nuvem", "Fontes de dados", "Links dos Feature Services de cada ficha e das suas tabelas", () => ir("Fontes de dados", vFontes)),
     item("check", "Validação dos dados", "Que níveis de validação um registo precisa para aparecer no portal", () => ir("Validação dos dados", vValidacao)),
+    item("procurar", "Qualidade dos dados", "Estado da validação por ficha e província, e registos com problemas", () => ir("Qualidade dos dados", el => import("./qualidade.js").then(m => m.vQualidade(el)))),
+    item("escudo", "Senha da Gestão", temSenha() ? "Definida. Mudar ou retirar a senha de administração" : "Ainda não há senha: qualquer pessoa abre este painel", () => ir("Senha da Gestão", vSenha)),
     item("escudo", "Privacidade", "Campos que nunca aparecem nem se descarregam", () => ir("Privacidade", vPrivacidade)),
     item("imagem", "Ficheiros", "Imagens e documentos carregados", () => ir("Ficheiros", vFicheiros)),
     item("guardar", "Cópia de segurança", "Backup completo do portal e restauro", () => ir("Cópia de segurança", vBackup)),
@@ -405,6 +410,26 @@ function vValidacao(el) {
         const aplic = V ? (V.aplicados.length ? V.aplicados.map(n => NOME_NIVEL[n]).join(", ") : "—") : (D.estado === "demo" ? "demonstração" : "—");
         const falta = V && V.emFalta.length ? V.emFalta.map(n => campoNivel(ds, n)).join(", ") : "—";
         return h("tr", {}, h("td", {}, nomeDs(ds)), h("td", {}, aplic), h("td", { class: V && V.emFalta.length ? "erro" : "" }, falta, V && V.nota ? h("br") : null, V && V.nota ? h("small", {}, V.nota) : null), h("td", {}, String((D.tabelas?.main || []).length))); }))));
+}
+
+function vSenha(el) {
+  const s1 = h("input", { type: "password", autocomplete: "new-password" }), s2 = h("input", { type: "password", autocomplete: "new-password" });
+  const tem = temSenha();
+  el.append(h("div", { class: "g-caixa" }, h("p", {}, "A senha é pedida a quem carregar no botão da Gestão. Fica guardada na configuração só de forma cifrada (PBKDF2), nunca a própria senha. ",
+      h("strong", {}, "Só passa a valer para todos depois de publicar."), " Quem já tiver entrado continua com o painel aberto até fechar o separador do navegador."),
+      h("p", { class: "suave" }, "A senha protege o painel. A publicação continua a exigir o token do GitHub, que é a protecção principal: sem ele nada muda no site.")),
+    tem ? h("p", {}, icone("check", 15), ` Há uma senha definida${S.cfg.acesso.alterada ? " desde " + S.cfg.acesso.alterada : ""}.`) : h("p", { class: "erro" }, "Ainda não há senha."),
+    grupo(tem ? "Nova senha" : "Senha", s1, "Pelo menos 10 caracteres. Use uma frase fácil de lembrar e difícil de adivinhar."),
+    grupo("Repetir a senha", s2),
+    h("div", { class: "g-linha" },
+      h("button", { class: "btn primario pequeno", onclick: async () => {
+        if (!criptoDisponivel()) return toast("Abra o portal pelo endereço https para definir a senha.", "erro");
+        if (s1.value.length < 10) return toast("A senha precisa de pelo menos 10 caracteres.", "erro");
+        if (s1.value !== s2.value) return toast("As duas senhas não são iguais.", "erro");
+        await definirSenha(s1.value); alterou(); toast("Senha definida. Publique para que passe a valer para todos.", "ok", 6000); refazer();
+      } }, icone("guardar", 14), tem ? " Mudar a senha" : " Definir a senha"),
+      tem ? h("button", { class: "btn claro pequeno", onclick: async () => { if (await confirmar("Retirar a senha? Depois de publicar, qualquer pessoa volta a conseguir abrir o painel de Gestão.", "Retirar")) { retirarSenha(); alterou(); refazer(); } } }, "Retirar a senha") : null,
+      tem ? h("button", { class: "btn claro pequeno", onclick: () => { terminarSessao(); fechar(); toast("Saiu da Gestão neste navegador."); } }, "Sair da Gestão") : null));
 }
 
 function vPrivacidade(el) {

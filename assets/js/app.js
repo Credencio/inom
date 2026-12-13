@@ -26,8 +26,27 @@ export function aplicarTema() {
 
 const paginasVisiveis = () => S.cfg.paginas.filter(p => !p.oculta);
 const L = o => loc(o);
+/* ---------- filtros no endereço: #/pagina/separador?provincia=sofala&provincia=gaza&ano=2025 ---------- */
+const FILTROS_URL = ["provincia", "distrito", "ano", "entidade"];
+function partesHash() {
+  const x = (location.hash || "").replace(/^#/, ""), i = x.indexOf("?");
+  return { rota: i < 0 ? x : x.slice(0, i), q: new URLSearchParams(i < 0 ? "" : x.slice(i + 1)) };
+}
+export function lerFiltrosEndereco() {
+  const { q } = partesHash();
+  if (!FILTROS_URL.some(k => q.has(k))) return false;
+  for (const k of FILTROS_URL) S.filtros[k] = q.getAll(k).map(s => s.trim()).filter(Boolean);
+  return true;
+}
+export function escreverFiltrosEndereco() {
+  const { rota } = partesHash(), q = new URLSearchParams();
+  for (const k of FILTROS_URL) for (const v of S.filtros[k] || []) q.append(k, v);
+  const qs = q.toString();
+  const novo = "#" + (rota || "/") + (qs ? "?" + qs : "");
+  if (novo !== (location.hash || "#/") && (qs || location.hash.includes("?"))) history.replaceState(null, "", location.pathname + location.search + novo);
+}
 function rotaActual() {
-  const [, pid, aid] = (location.hash || "").replace(/^#/, "").split("/");
+  const [, pid, aid] = partesHash().rota.split("/");
   const pag = S.cfg.paginas.find(p => p.id === pid) || paginasVisiveis()[0] || S.cfg.paginas[0];
   const aba = pag && ((pag.abas || []).find(a => a.id === aid) || (pag.abas || [])[0]);
   return { pag, aba };
@@ -131,21 +150,25 @@ async function iniciar() {
   catch (e) { window.__portalArrancou = true; document.getElementById("app").innerHTML = `<div class="erro-arranque"><h1>Não foi possível abrir o portal</h1><p>${esc(e.message)}</p><p>Confirme que existem os ficheiros config/portal.json e data/schema.json.</p></div>`; return; }
   window.__portalArrancou = true;
   iniciarLang(S.cfg.site.idiomaPadrao || "pt");
+  lerFiltrosEndereco();   // um link partilhado já traz os filtros
   if (S.cfg.site.bilingue === false) setLang(S.cfg.site.idiomaPadrao || "pt");
   desenharMoldura();
   if (S.local) toast(t("Aberto como ficheiro local: para ver os dados reais e publicar, use o site no GitHub Pages."), "aviso", 7000);
   graficasProntas().then(() => setTimeout(() => { if (!window.echarts || !window.L) toast(t("Sem ligação à internet: os gráficos aparecem como tabelas e os mapas não carregam."), "aviso", 8000); }, 100));
   let ultimo = "";
   window.addEventListener("hashchange", () => {
-    const [, pid] = location.hash.replace(/^#/, "").split("/");
+    const [, pid] = partesHash().rota.split("/");
+    const vieram = lerFiltrosEndereco();
     const mudouPagina = pid !== ultimo; ultimo = pid;
     if (document.getElementById(decodeURIComponent(location.hash.slice(1)))) return;
     S.cruz = [];   // os filtros feitos ao clicar num gráfico valem só para a página aberta
     desenharPagina();
+    if (vieram) document.dispatchEvent(new CustomEvent("filtros")); else escreverFiltrosEndereco();
     if (mudouPagina) window.scrollTo({ top: 0 });
     else document.querySelector(".abas-barra")?.scrollIntoView({ block: "start", behavior: "smooth" });
   });
-  ultimo = (location.hash.replace(/^#/, "").split("/")[1]) || "";
+  ultimo = partesHash().rota.split("/")[1] || "";
+  document.addEventListener("filtros", escreverFiltrosEndereco);
   const rolar = () => {
     document.body.classList.toggle("rolado", window.scrollY > 30);
     document.querySelector(".topo")?.classList.toggle("mostrar", window.scrollY > 500);

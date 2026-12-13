@@ -77,3 +77,26 @@ O site usa o ficheiro único `assets/js/portal.js`. Depois de mudar algo em `ass
 Cada ficha de campo tem um grupo oculto «Validação do registo» com um estado por nível: `estado_distrital`, `estado_provincial` e `estado_nacional` (pendente / validado / rejeitado), mais quem validou, a data e observações. A ficha de Entidades e Técnicos usa `estado_entidade` como nível nacional.
 
 Por defeito a validação está desligada e o portal mostra todos os registos. Quando o gestor a liga em **Gestão › Validação dos dados**, o portal só lê registos com o valor `validado` em todos os níveis escolhidos (de início, só o nacional). Quando os distritos e as províncias começarem a validar, o gestor marca esses níveis e publica. As partes repetidas seguem sempre o registo principal.
+
+## Senha da Gestão
+
+Em **Gestão › Senha da Gestão** define-se uma senha de administração (mínimo 10 caracteres). A configuração guarda só o resultado PBKDF2 (sal + hash), nunca a senha. Passa a valer para todos depois de publicar. Quem entrou continua com o painel aberto até fechar o separador do navegador. A publicação continua a exigir o token do GitHub.
+
+## Qualidade dos dados
+
+Em **Gestão › Qualidade dos dados** (só para quem entra na Gestão):
+- estado da validação por ficha e por província, contado no ArcGIS Online (inclui registos que o portal não mostra), para o nível escolhido;
+- registos sem localização, sem província, sem data, com datas no futuro ou antes de 2000, e possíveis duplicados, com lista em CSV.
+
+## Filtros no endereço
+
+Os filtros de província, distrito, ano e entidade ficam no endereço, por exemplo `#/dashboard?provincia=sofala&ano=2025`. O botão **Copiar link**, na barra de filtros, copia o endereço para partilhar a vista já filtrada.
+
+## Bibliotecas dentro do portal
+
+O portal carrega gráficos, mapas, Excel, PDF e códigos QR de `assets/vendor`; se lá não estiverem, vai buscá-los à CDN (jsDelivr). Para os copiar para dentro do portal, corra uma vez o workflow **Actions › Copiar bibliotecas › Run workflow** (ou `node tools/copiar_bibliotecas.mjs` num computador com Node 18+).
+
+## Cópias de segurança automáticas
+
+- **Portal:** o workflow **Cópia de segurança do portal** corre todos os domingos e guarda um zip da configuração, conteúdos e imagens durante 90 dias (Actions › execução › Artifacts). O histórico do Git guarda também todas as versões.
+- **Dados das fichas:** o notebook `Notebook_copias_seguranca` (ArcGIS Notebooks, tarefa semanal) exporta cada Feature Service para File Geodatabase privado na pasta `Copias_de_seguranca` e mantém as últimas 8 cópias.

@@ -191,10 +191,12 @@ export const lerFicheiro = (f, como = "dataURL") => new Promise((res, rej) => {
 });
 
 /* ---------- bibliotecas pesadas, carregadas só quando são precisas ---------- */
+// cada ficheiro: primeiro a cópia dentro do portal (assets/vendor), depois a CDN
+const CDN = "https://cdn.jsdelivr.net/npm/";
 const LIBS = {
-  XLSX: ["https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"],
-  jspdf: ["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js", "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"],
-  JSZip: ["assets/vendor/jszip.min.js"]
+  XLSX: [["assets/vendor/xlsx.full.min.js", CDN + "xlsx@0.18.5/dist/xlsx.full.min.js"]],
+  jspdf: [["assets/vendor/jspdf.umd.min.js", CDN + "jspdf@2.5.1/dist/jspdf.umd.min.js"], ["assets/vendor/jspdf.plugin.autotable.min.js", CDN + "jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"]],
+  JSZip: [["assets/vendor/jszip.min.js", CDN + "jszip@3.10.1/dist/jszip.min.js"]]
 };
 const pedidosScript = {};
 function script(src) {
@@ -207,6 +209,8 @@ function script(src) {
 export async function precisa(nome) {
   const pronto = () => nome === "jspdf" ? !!(window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API.autoTable) : !!window[nome];
   if (pronto()) return true;
-  try { for (const u of LIBS[nome]) await script(u); } catch (e) { console.warn(e); }
+  for (const alternativas of LIBS[nome]) {
+    for (const u of alternativas) { try { await script(u); break; } catch (e) { console.warn(e.message); } }
+  }
   return pronto();
 }

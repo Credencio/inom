@@ -1,0 +1,25 @@
+# Copia para dentro do portal (assets/vendor) as bibliotecas de gráficos, mapas, Excel, PDF e códigos QR.
+# Correr uma vez: separador Actions › «Copiar bibliotecas» › Run workflow. Volte a correr só se mudar as versões.
+name: Copiar bibliotecas
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  copiar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Descarregar as bibliotecas
+        run: node tools/copiar_bibliotecas.mjs
+      - name: Gravar no repositório
+        run: |
+          git config user.name "portal-bot"
+          git config user.email "portal-bot@users.noreply.github.com"
+          git add assets/vendor
+          if git diff --cached --quiet; then echo "Nada mudou."; exit 0; fi
+          git commit -m "Bibliotecas copiadas para assets/vendor"
+          git push

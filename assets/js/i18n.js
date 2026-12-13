@@ -35,7 +35,7 @@ const EN = {
   "Erro ao carregar os dados: ": "Error loading data: ", "Desenvolvido com apoio de": "Developed with support from",
   // filtros
   "Filtrar": "Filter", "Província": "Province", "Distrito": "District", "Ano": "Year", "Entidade": "Organisation", "Mês": "Month", "Ficha": "Form",
-  "Todos": "All", "escolhidos": "selected", "Sem valores": "No values", "Limpar": "Clear", "Dados de demonstração": "Demo data",
+  "Todos": "All", "escolhidos": "selected", "Sem valores": "No values", "Limpar": "Clear", "Copiar link": "Copy link", "Link copiado. Quem o abrir vê a página com estes filtros.": "Link copied. Anyone who opens it sees this page with these filters.", "Copie este link:": "Copy this link:", "Copia um link que abre esta página já com estes filtros": "Copies a link that opens this page with these filters", "Dados de demonstração": "Demo data",
   "Ainda não há Feature Services ligados na Gestão": "No Feature Services are connected in Management yet",
   // gráficos e tabelas
   "Sem dados para mostrar com os filtros actuais.": "No data to show with the current filters.", "registos": "records", "Registos": "Records", "valores em %": "values in %",

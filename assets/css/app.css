@@ -478,3 +478,17 @@ main.sem-cab .grelha{padding-top:calc(var(--nav-h) + 48px)}
 .cruz-chip.grande small{font-size:.66rem;text-transform:uppercase;letter-spacing:.06em;opacity:.85}
 .tabela tr.clicavel{cursor:pointer}
 .tabela tr.escolhido td{background:color-mix(in srgb,var(--destaque) 16%,#fff);font-weight:600}
+/* senha da Gestão */
+.modal.acesso{max-width:390px}
+.acesso-form{display:flex;flex-direction:column;gap:.65rem;text-align:center}
+.acesso-form h3{margin:0}
+.acesso-form input{padding:.75em .9em;border:1px solid var(--linha,#d9d9d9);border-radius:10px;font:inherit;width:100%}
+.acesso-form .modal-pe{justify-content:center;padding:0;border:0}
+.acesso-ic{color:var(--primaria)}
+.acesso-erro{color:#b3261e;min-height:1.3em;font-size:.88rem;margin:0}
+/* qualidade dos dados */
+.q-rolar{overflow-x:auto;margin:.4rem 0 1rem}
+.q-tab td.q-num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.q-tab td.q-aviso{color:#b45309;font-weight:600}
+.q-sub{margin:1rem 0 .3rem;font-size:.95rem}
+.q-det{margin:.5rem 0}.q-det summary{cursor:pointer;font-weight:600;padding:.3rem 0}

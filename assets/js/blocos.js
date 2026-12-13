@@ -282,9 +282,9 @@ function barraFiltros(b) {
       for (const tp of b.campos || ["provincia", "ano", "entidade"]) {
         const vals = valoresFiltro(tp);
         const sel = S.filtros[tp] || [];
-        const resumo = sel.length ? (sel.length === 1 ? (vals.find(v => v.k === sel[0])?.rotulo || sel[0]) : `${sel.length} ${t("escolhidos")}`) : t("Todos");
-        const menu = h("div", { class: "filtro-menu" }, vals.length ? vals.map(v => h("label", {}, h("input", { type: "checkbox", checked: sel.includes(v.k), onchange: e => {
-          const s = new Set(S.filtros[tp]); e.target.checked ? s.add(v.k) : s.delete(v.k); S.filtros[tp] = [...s];
+        const resumo = sel.length ? (sel.length === 1 ? (vals.find(v => String(v.k) === sel[0])?.rotulo || sel[0]) : `${sel.length} ${t("escolhidos")}`) : t("Todos");
+        const menu = h("div", { class: "filtro-menu" }, vals.length ? vals.map(v => h("label", {}, h("input", { type: "checkbox", checked: sel.includes(String(v.k)), onchange: e => {
+          const s = new Set(S.filtros[tp]); e.target.checked ? s.add(String(v.k)) : s.delete(String(v.k)); S.filtros[tp] = [...s];
           document.dispatchEvent(new CustomEvent("filtros"));
         } }), v.rotulo)) : h("p", { class: "suave" }, t("Sem valores")));
         barra.append(h("details", { class: "filtro" + (sel.length ? " activo" : "") }, h("summary", {}, h("small", {}, t(NOMES_FILTRO[tp])), h("span", {}, resumo)), menu));
@@ -293,6 +293,10 @@ function barraFiltros(b) {
         h("small", {}, f.rotuloCampo), h("span", {}, f.rotulo), icone("x", 13)));
       const algum = Object.values(S.filtros).some(v => v.length) || (S.cruz || []).length;
       if (algum) barra.append(h("button", { class: "btn claro pequeno", onclick: () => { for (const k in S.filtros) S.filtros[k] = []; S.cruz = []; document.dispatchEvent(new CustomEvent("filtros")); } }, icone("x", 14), " " + t("Limpar")));
+      if (Object.values(S.filtros).some(v => v.length)) barra.append(h("button", { class: "btn claro pequeno", title: t("Copia um link que abre esta página já com estes filtros"), onclick: async () => {
+        try { await navigator.clipboard.writeText(location.href); toast(t("Link copiado. Quem o abrir vê a página com estes filtros."), "ok"); }
+        catch (e) { window.prompt(t("Copie este link:"), location.href); }
+      } }, icone("ligacao", 14), " " + t("Copiar link")));
       if (algumDemo()) barra.append(h("span", { class: "pilula aviso", title: t("Ainda não há Feature Services ligados na Gestão") }, t("Dados de demonstração")));
     };
     desenhar();

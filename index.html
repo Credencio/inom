@@ -7,13 +7,13 @@
 <meta name="description" content="Sistema de reporte das fichas de campo de mangal e ervas marinhas.">
 <link rel="icon" href="assets/img/inom.png" type="image/png">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://services-eu1.arcgis.com" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="assets/css/app.css?v=c8f932e4a1">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'">
+<link rel="stylesheet" href="assets/css/app.css?v=42935acc64">
 <link rel="preload" href="config/portal.json" as="fetch" crossorigin>
 <link rel="preload" href="data/schema.json" as="fetch" crossorigin>
 <script defer src="assets/vendor/marked.min.js"></script>
 <script defer src="assets/vendor/purify.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script defer src="assets/vendor/qrcode.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';document.head.appendChild(s)"></script>
 <script>
 /* Aberto com duplo clique (file://): o navegador não deixa ler os .json, por isso carregam-se as cópias .js */
 if (location.protocol === "file:") document.write('<script src="config/portal.js"><\/script><script src="data/schema.js"><\/script>');
@@ -28,10 +28,11 @@ setTimeout(function () {
     '<p>Experimente recarregar a página. No GitHub Pages, confirme que todos os ficheiros foram carregados.</p></div>';
 }, 12000);
 </script>
-<script defer src="assets/js/portal.js?v=faa173ced1"></script>
-<!-- gráficos e mapas descarregam-se ao mesmo tempo que os dados; o portal espera por eles só antes de desenhar -->
-<script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script defer src="assets/js/portal.js?v=bef45015b3"></script>
+<!-- gráficos e mapas descarregam-se ao mesmo tempo que os dados; o portal espera por eles só antes de desenhar.
+     As bibliotecas vêm de assets/vendor (copiadas pelo workflow «Copiar bibliotecas»); se lá não estiverem, vêm da CDN. -->
+<script defer src="assets/vendor/echarts.min.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js';document.head.appendChild(s)"></script>
+<script defer src="assets/vendor/leaflet/leaflet.js" onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';document.head.appendChild(s)"></script>
 </head>
 <body>
 <div id="app"><div class="arranque"><span class="girar"></span><p>A abrir o portal…</p></div></div>
