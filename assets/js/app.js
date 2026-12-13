@@ -14,6 +14,8 @@ export function aplicarTema() {
   const c = S.cfg.site.cores, r = document.documentElement.style;
   r.setProperty("--primaria", c.primaria); r.setProperty("--secundaria", c.secundaria); r.setProperty("--destaque", c.destaque);
   r.setProperty("--fundo", c.fundo); r.setProperty("--texto", c.texto);
+  // largura do conteúdo: «ecrã» ocupa toda a largura da janela; «larga» e «normal» ficam centradas
+  r.setProperty("--largura", { normal: "1240px", larga: "1600px", ecra: "100%" }[S.cfg.site.largura || "ecra"] || "100%");
   r.setProperty("--f-titulos", `"${S.cfg.site.fonteTitulos}", Georgia, serif`);
   r.setProperty("--f-texto", `"${S.cfg.site.fonteTexto}", Arial, sans-serif`);
   const fams = [...new Set([S.cfg.site.fonteTitulos, S.cfg.site.fonteTexto])].filter(Boolean);

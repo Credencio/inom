@@ -231,6 +231,7 @@ function vIdentidade(el) {
   el.append(h("h3", { class: "g-sec" }, "Nome e logótipo"),
     E({ k: "nome", rotulo: "Nome do portal", tipo: "texto" }), E({ k: "subtitulo", rotulo: "Subtítulo", tipo: "texto" }),
     E({ k: "logo", rotulo: "Logótipo (vazio = ícone de folha)", tipo: "imagem" }), E({ k: "favicon", rotulo: "Ícone do separador do navegador", tipo: "imagem" }),
+    E({ k: "largura", rotulo: "Largura do conteúdo", tipo: "select", opcoes: [["ecra", "Ajustar ao ecrã (toda a largura)"], ["larga", "Larga (até 1600 px, centrada)"], ["normal", "Normal (até 1240 px, centrada)"]] }),
     h("h3", { class: "g-sec" }, "Cores"),
     ...[["primaria", "Principal (menus, títulos, botões)"], ["secundaria", "Secundária"], ["destaque", "Destaque (etiquetas, detalhes)"], ["fundo", "Fundo das páginas"], ["texto", "Texto"]].map(([k, r]) =>
       grupo(r, h("input", { type: "color", value: s.cores[k], oninput: e => { s.cores[k] = e.target.value; aplicarTema(); guardarRascunho(); actualizarEstado(); } }))),
