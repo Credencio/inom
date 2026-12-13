@@ -3478,5 +3478,11 @@
   "owner": "",
   "repo": "",
   "branch": "main"
+ },
+ "acesso": {
+  "sal": "PyFh4Hi6O24zAdPBAyJTcw==",
+  "hash": "MbXYY2CYz2ZmdyetuAO9HkGZX8wJvQWRbiQjwpLbJnc=",
+  "iter": 210000,
+  "alterada": "2026-12-13"
  }
 }
