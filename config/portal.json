@@ -2946,7 +2946,24 @@
         "en": "Other documents"
        },
        "pesquisa": true,
-       "itens": []
+       "itens": [
+        {
+         "titulo": {
+          "pt": "NDC 3.0",
+          "en": "NDC 3.0"
+         },
+         "categoria": {
+          "pt": "Geral",
+          "en": "General"
+         },
+         "ficheiro": "docs/uploads/2026-12-15-mozambique-provndc-eng.pdf",
+         "descricao": {
+          "pt": "NDC 3.0 Provisório de Moçambique",
+          "en": "Mozambique's Provisional NDC 3.0"
+         },
+         "capa": "assets/uploads/2026-12-15-ndc.png"
+        }
+       ]
       },
       {
        "id": "pc",
