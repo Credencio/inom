@@ -3101,13 +3101,13 @@
           "pt": "Organizações e técnicos autorizados a recolher dados. Cada registo entra como pendente até ser validado pela gestão do sistema.",
           "en": "Organisations and staff authorised to collect data. Each registration stays pending until the system managers validate it."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "pessoas",
          "etiqueta": {
           "pt": "Entidades",
           "en": "Organisations"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=0ebda8b9b4644d67bc445e201a0600c2"
         },
         {
          "titulo": {
@@ -3118,13 +3118,13 @@
           "pt": "Viveiros de mangal: localização, capacidade, espécies produzidas e mudas distribuídas.",
           "en": "Mangrove nurseries: location, capacity, species produced and seedlings distributed."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "folha",
          "etiqueta": {
           "pt": "Viveiros",
           "en": "Nurseries"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=1c2d5d49320445248bcefa6aeeec05d5"
         },
         {
          "titulo": {
@@ -3135,13 +3135,13 @@
           "pt": "Áreas de mangal degradado registadas no terreno: nível de degradação, sinais, causas e espécies.",
           "en": "Degraded mangrove areas recorded in the field: degradation level, signs, causes and species."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "info",
          "etiqueta": {
           "pt": "Áreas degradadas",
           "en": "Degraded areas"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=25705c9d693a4d5e81a24935b7fc7bfe"
         },
         {
          "titulo": {
@@ -3152,13 +3152,13 @@
           "pt": "Projectos de restauração: técnicas, espécies, material vegetal, participantes e financiamento.",
           "en": "Restoration projects: techniques, species, plant material, participants and funding."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "folha",
          "etiqueta": {
           "pt": "Restauração",
           "en": "Restoration"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=3af65cd2bb084adf8923dacaadd7c0d3"
         },
         {
          "titulo": {
@@ -3169,13 +3169,13 @@
           "pt": "Visitas de monitoria às áreas restauradas: sobrevivência, crescimento, regeneração, fauna e ameaças.",
           "en": "Monitoring visits to restored areas: survival, growth, regeneration, fauna and threats."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "grafico",
          "etiqueta": {
           "pt": "Monitoria",
           "en": "Monitoring"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=4a2cdb89b0b64d4c90f46b337d72bca9"
         },
         {
          "titulo": {
@@ -3186,13 +3186,13 @@
           "pt": "Estrutura da floresta em quadrículas: espécies, medições das árvores e regeneração natural.",
           "en": "Forest structure in plots: species, tree measurements and natural regeneration."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "procurar",
          "etiqueta": {
           "pt": "Levantamento ecológico",
           "en": "Ecological survey"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=aea18dc9b52444a5a3f1d1e8d1373f56"
         },
         {
          "titulo": {
@@ -3203,13 +3203,13 @@
           "pt": "Tapetes de ervas marinhas: espécies, cobertura, dominância, fauna e ameaças.",
           "en": "Seagrass meadows: species, cover, dominance, fauna and threats."
          },
-         "link": "https://survey123.arcgis.app/?itemID=c756eca5487f4d1dbafb60c4b483d3c7",
          "web": true,
          "icone": "onda",
          "etiqueta": {
           "pt": "Ervas marinhas",
           "en": "Seagrass"
-         }
+         },
+         "link": "https://survey123.arcgis.app/?itemID=517678d5916b475181ee923edbfd31c0"
         }
        ]
       }
